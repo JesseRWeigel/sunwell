@@ -1,0 +1,19 @@
+.terrace-life{pointer-events:none;isolation:isolate}
+.terrace-life .tl-distant{opacity:var(--tl-day-opacity,calc(.86 - var(--scene-dusk,0)*.67))}
+.terrace-life .tl-night{opacity:var(--tl-night-opacity,var(--scene-dusk,0));transition:opacity 800ms ease}
+.terrace-life .tl-cascade{filter:brightness(calc(1 - var(--scene-dusk,0)*.34))}
+.terrace-life .tl-stream{animation:tl-water-fall var(--tl-duration,1.2s) linear var(--tl-delay,0s) infinite}
+.terrace-life .tl-foam{animation:tl-water-foam 1.95s ease-out var(--tl-delay,0s) infinite}
+.terrace-life .tl-cloud{animation:tl-cloud-drift 82s ease-in-out infinite alternate}
+.terrace-life .tl-cloud-two{animation-duration:117s;animation-delay:-39s;animation-direction:alternate-reverse}
+.terrace-life .tl-bird-flight{stroke:#4f5551;stroke-width:1.75;stroke-linejoin:round;stroke-linecap:round;animation:tl-flight 51s linear -16s infinite}
+.terrace-life .tl-leaf{animation:tl-breeze 16.9s ease-in-out var(--tl-delay,0s) infinite}
+.terrace-life .tl-firefly{animation:tl-firefly var(--tl-duration,8s) ease-in-out var(--tl-delay,0s) infinite}
+.paused .terrace-life *,.terrace-life-hidden .terrace-life *,[data-scenery-paused="true"] .terrace-life *{animation-play-state:paused!important}
+@keyframes tl-water-fall{from{stroke-dashoffset:55}to{stroke-dashoffset:-104}}
+@keyframes tl-water-foam{0%,100%{opacity:0;transform:translate(0,1px)}24%{opacity:.65}80%{opacity:.12;transform:translate(7px,-2px)}}
+@keyframes tl-cloud-drift{from{transform:translateX(-35px)}to{transform:translateX(85px)}}
+@keyframes tl-flight{0%,15%{opacity:0;transform:translate(0,10px)}19%{opacity:.78}52%{opacity:.65}58%,100%{opacity:0;transform:translate(var(--tl-flight-width,950px),-10px)}}
+@keyframes tl-breeze{0%,42%,91%,100%{opacity:0;transform:translate(0,0) rotate(-22deg)}53%{opacity:.58}79%{opacity:.25}90%{transform:translate(50px,9px) rotate(33deg)}}
+@keyframes tl-firefly{0%,100%{opacity:.16;transform:translate(0,0)}26%{opacity:.84;transform:translate(9px,-9px)}56%{opacity:.25;transform:translate(15px,-2px)}80%{opacity:.66;transform:translate(8px,5px)}}
+@media(prefers-reduced-motion:reduce){.terrace-life *{animation:none!important;transition:none!important}.terrace-life .tl-leaf,.terrace-life .tl-bird-flight{opacity:0}.terrace-life .tl-firefly{opacity:.47}}

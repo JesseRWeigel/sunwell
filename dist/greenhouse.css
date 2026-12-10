@@ -1,0 +1,31 @@
+:root{color-scheme:dark;--bg:#172b23;--paper:#e9efce;--moss:#b6cc9e;--rule:#4b6752;--lit:#edc888}*{box-sizing:border-box}body{margin:0;color:var(--paper);background:radial-gradient(ellipse at 18% 0,#314737,transparent 48%),var(--bg);font:16px/1.45 system-ui,sans-serif}main{max-width:1450px;padding:18px clamp(10px,2.7vw,42px);margin:auto}header,footer,.small-actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap}header,footer{justify-content:space-between}header{margin:0 0 14px}footer{margin-top:12px;color:var(--moss);font-size:.875rem}a{color:#e3daa6}h1,h2{font:500 3.1rem/.97 Georgia,serif;margin:.08em 0 .13em}h2{font-size:1.65rem}p{margin:.45em 0}button,select{background:#244133;border:1px solid var(--rule);color:var(--paper);font:inherit;border-radius:10px;padding:8px 11px;min-height:42px}button{cursor:pointer}button:not(:disabled):hover,button[aria-pressed=true]{background:#d0dcb0;color:#192e24;border-color:#d0dcb0}button:disabled{opacity:.42;cursor:default}button:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid #ffcf81;outline-offset:2px}.over,legend{font-size:.75rem;font-weight:750;letter-spacing:.16em;color:var(--moss)}.workspace{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:12px;align-items:stretch}.garden{border:1px solid #829579;border-radius:20px;overflow:hidden;position:relative;background:#497d70;min-width:0;align-self:start}.garden svg{width:100%;height:auto;display:block}.view-label{position:absolute;z-index:1;top:10px;left:10px;right:10px;display:flex;justify-content:space-between;gap:6px;pointer-events:none}.view-label>*{border-radius:999px;background:#122f25e8;border:1px solid #a2bc92;color:#f5f5df;padding:4px 9px;font-size:clamp(.64rem,1.45vw,.88rem)}aside{min-width:0;border:1px solid var(--rule);background:#1d372a;border-radius:18px;padding:14px;display:flex;flex-direction:column;gap:11px}fieldset{min-width:0;border:0;padding:0;margin:0}legend{margin-bottom:6px}#palette{display:grid;grid-template-columns:repeat(2,1fr);gap:5px}#palette button{text-align:left;font-size:.86rem}.variants{display:grid;gap:3px}.variants[hidden]{display:none}.variants label,#notice{color:var(--moss);font-size:.86rem}#notice{min-height:2.5em}#info{font-size:.90rem;color:#dde8c8}.tile{fill:transparent;stroke:transparent;stroke-width:4;cursor:crosshair}.tile:hover,.tile:focus-visible{stroke:#fff1a9;fill:#e7ffad22;outline:none}.tile.sel{stroke:#ffda89}.watching .workspace{grid-template-columns:1fr}.watching aside,.watching .tile{display:none}.watching .garden{max-width:1160px;width:100%;margin:auto}.fish{transform-box:fill-box;transform-origin:center;animation:swim 9s ease-in-out infinite alternate}.fish.b{animation-duration:12s;animation-direction:alternate-reverse}.fish.c{animation-duration:7s;animation-delay:-4s}.ripples{animation:ripple 4s ease-in-out infinite alternate}.running{stroke-dasharray:7 14;animation:current 1.25s linear infinite}.paused .fish,.paused .running,.paused .ripples{animation-play-state:paused}@keyframes swim{0%{transform:translate(-10px,-6px) rotate(-14deg)}55%{transform:translate(4px,8px) rotate(13deg)}100%{transform:translate(21px,-5px) rotate(-18deg)}}@keyframes ripple{from{opacity:.34}to{opacity:.8}}@keyframes current{to{stroke-dashoffset:-42}}@media(prefers-reduced-motion:reduce){.fish,.running,.ripples{animation:none}}@media(max-width:840px){.workspace{grid-template-columns:1fr}#palette{grid-template-columns:repeat(4,minmax(0,1fr))}aside{display:grid;grid-template-columns:1fr 1.2fr;align-items:start}}@media(max-width:520px){aside{display:flex}#palette{grid-template-columns:repeat(3,1fr)}.small-actions button{font-size:.85rem}h1{font-size:2.5rem}main{padding:10px}}
+/* The terrace owns the screen. HUD overlays live in hud.css. */
+.garden{isolation:isolate}
+.tile:focus-visible{stroke:#fff2a5;stroke-width:3}
+.tile.sel:not(:focus-visible){stroke:#fff2b199;stroke-width:1.8}
+@media(prefers-reduced-motion:no-preference){#night,.lamplight{transition:opacity .25s linear}}
+.tile-art,.tank-surface{pointer-events:none}
+.cast-shadow{opacity:var(--shadow-opacity,.32);transform:translate(var(--shadow-x,2px),var(--shadow-y,3px))}
+.solar-glass{filter:hue-rotate(-29deg) saturate(.71) brightness(1.26)}
+.solar-tandem{filter:hue-rotate(36deg) saturate(1.15)}
+.jade-lamp{filter:hue-rotate(46deg)}
+.moving-filter{filter:hue-rotate(12deg) saturate(.83)}
+.breeze-crop{transform-box:fill-box;transform-origin:center bottom;animation:crop-breeze 7s ease-in-out var(--sway-delay,0s) infinite alternate}
+.lamplight{mix-blend-mode:screen}
+@keyframes crop-breeze{0%,31%{transform:skewX(-1deg)}77%,100%{transform:skewX(2deg)}}
+.paused .breeze-crop,.terrace-life-hidden .breeze-crop{animation-play-state:paused}
+@media(prefers-reduced-motion:reduce){.breeze-crop{animation:none}.cast-shadow{transform:none}}
+.terrace-life-hidden .fish,.terrace-life-hidden .running,.terrace-life-hidden .ripples{animation-play-state:paused}
+
+/* Grounded fittings and water optics, independent of placement controls. */
+#scene .tank-return ellipse{fill:none;stroke:#d9ffea;stroke-width:.76;transform-box:fill-box;transform-origin:center;animation:sunwell-return 3.2s ease-out infinite}
+#scene .tank-return .second{animation-delay:-1.6s}
+#scene .refill-indicator{opacity:.85}
+@keyframes sunwell-return{0%{transform:scale(.35);opacity:.68}82%,100%{transform:scale(1.7);opacity:0}}
+.paused #scene .tank-return ellipse,.terrace-life-hidden #scene .tank-return ellipse{animation-play-state:paused}
+@media(prefers-reduced-motion:reduce){#scene .tank-return ellipse{animation:none;opacity:.36}#scene .tank-return .second{display:none}#scene .running{stroke-dasharray:2 8}}
+
+/* Keep the yard itself visible until a build tool or tile is in focus. */
+#scene .build-guides{opacity:0;pointer-events:none}
+#scene.building .build-guides,#scene:focus-within .build-guides{opacity:.65}
+.watching #scene .build-guides{opacity:0}

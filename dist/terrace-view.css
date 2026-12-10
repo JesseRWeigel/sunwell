@@ -1,0 +1,25 @@
+#game #terrace-view {
+  display:flex; gap:4px; justify-content:center; align-items:center;
+  width:max-content; max-width:100%; margin:7px auto 0; padding:4px;
+  background:#172f26; border:1px solid var(--hud-border); border-radius:14px;
+}
+#game #terrace-view button {
+  min-height:44px; padding:5px 12px; border:1px solid transparent; border-radius:10px;
+  color:var(--hud-soft); background:transparent; font-size:.78rem; font-weight:650;
+}
+#game #terrace-view button[aria-pressed=true] {
+  color:#272c1d; background:var(--hud-brass); border-color:#fce7b1;
+}
+@media (max-width:620px) {
+  #game #palette button { min-height:44px; }
+  #game .workbench .game-icon, #game .variants select, #game #grow { min-height:44px; }
+}
+
+/* Artwork is previewed on the terrace itself. Nothing changes until placed. */
+#scene .placement-pad { fill:#f2d3811f; stroke:#fff1bc; stroke-width:2.2; stroke-dasharray:4 3; }
+#scene .placement-pad.replacing { fill:#e98b5d40; stroke:#ffe0a2; }
+#scene .mock-piece { opacity:.77; }
+#scene .mock-piece * { animation:none; }
+#scene .possible-join { fill:none; stroke:#e9ffcf; stroke-width:3; stroke-linecap:round; stroke-dasharray:2 5; }
+#scene .removal-cross { fill:none; stroke:#ffe7bb; stroke-width:3.5; stroke-linecap:round; }
+.watching #scene .placement-preview { display:none; }

@@ -1,0 +1,64 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const g=require('../dist/greenhouse.js'),s=require('../dist/systems.js');
+function make({fish='goldfish',filter='clay',bed='lettuce',battery=false,lamps=0}={}){
+ const a=Array(40).fill(null);
+ for(const [i,t,v] of [[9,'tank',fish],[10,'pipe','copper'],[17,'bed',bed],[18,'filter',filter],[13,'solar','silicon']])a[i]=g.item(t,v);
+ if(battery)a[14]=g.item('battery','starter');
+ for(let j=0;j<lamps;j++)a[24+j]=g.item('lamp','amber');
+ return a;
+}
+test('a basic 2×2 loop powers and grows lettuce, but opening a pipe leaves the bed dry',()=>{
+ const a=make(), state=s.fresh(), working=g.loops(a);
+ assert.equal(s.budget(a,working,state).nutrients,6);
+ assert.equal(s.advance(a,working,state,'mountain').layout[17].g,.30);
+ a[10]=null;
+ assert.equal(s.advance(a,g.loops(a),state,'mountain').layout[17].g,0);
+});
+test('waste overload and crop demand reduce growth; a stronger filter helps',()=>{
+ const a=make({fish:'trout',bed:'tomato'}), state=s.fresh();
+ let b=s.budget(a,g.loops(a),state);
+ assert.equal(b.waste,12);assert.equal(b.filter,8);assert.equal(b.nutrients,8);
+ assert.equal(b.tileStats.get(17).factor,8/12);
+ a[18]=g.item('filter','moving');
+ b=s.budget(a,g.loops(a),state);
+ assert.equal(b.nutrients,12);assert.equal(b.tileStats.get(17).factor,1);
+ a[9]=g.item('tank','goldfish');
+ b=s.budget(a,g.loops(a),state);
+ assert.equal(b.tileStats.get(17).factor,.75);
+});
+test('disconnected loop cannot borrow a neighboring loop’s unused capacity',()=>{
+ const a=make({fish:'trout'});
+ for(const [i,t,v] of [[15,'tank','goldfish'],[14,'pipe','copper'],[22,'filter','moving'],[23,'bed','lettuce']])a[i]=g.item(t,v);
+ const b=s.budget(a,g.loops(a),s.fresh());
+ assert.equal(b.tileStats.get(17).room,8);
+ assert.equal(b.tileStats.get(23).room,16);
+ assert.equal(b.filter,24);assert.equal(b.waste,18);
+});
+test('daylight charges the battery; 120 Wh runs a 20 W pump six hours',()=>{
+ const a=make({battery:true}),water=g.loops(a);
+ let state=s.advance(a,water,s.fresh(),'mountain',6).next;
+ assert.equal(state.charge,280);
+ state={...state,hour:18,charge:120};
+ let stepped=s.advance(a,water,state,'mountain');
+ assert.equal(stepped.next.charge,0);assert.equal(stepped.stalled,0);
+ assert.equal(s.advance(a,water,stepped.next,'mountain').stalled,6);
+ assert.equal(stepped.next.achieved.night,undefined);
+});
+test('lanterns do not consume a battery too low for the pump; a full night unlocks next parts',()=>{
+ const a=make({battery:true,lamps:1}),water=g.loops(a);
+ let state={...s.fresh(),hour:18,charge:5};
+ let b=s.budget(a,water,state);
+ assert.equal(b.lampsOn,false);assert.equal(b.nextCharge,5);
+ a[24]=null;
+ const {next}=s.advance(a,water,{...state,charge:280},'mountain',12);
+ assert.equal(next.achieved.night,true);
+ assert.equal(next.charge,40);assert.equal(next.hour,6);
+});
+test('habitats alter light and applicable species, not construction',()=>{
+ const a=make({fish:'tilapia'}),water=g.loops(a),f=s.fresh();
+ const coast=s.budget(a,water,f,'coast'), mountain=s.budget(a,water,f,'mountain');
+ assert.equal(coast.solar,100);assert.equal(mountain.solar,85);
+ assert.ok(coast.tileStats.get(17).factor>mountain.tileStats.get(17).factor);
+ assert.equal(g.energy(g.starter()),3);
+});

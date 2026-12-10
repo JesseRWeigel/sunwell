@@ -1,0 +1,33 @@
+#game #farm-options{display:flex;gap:.5rem;justify-content:center;flex-wrap:wrap;margin:10px auto}
+#game #farm-options button,#game #variant,#game .field-dialog button{min-height:38px;padding:6px 12px;border:1px solid var(--hud-border);background:#28453a;color:var(--hud-ink);border-radius:8px}
+#game #farm-options button[aria-pressed=true]{background:var(--hud-brass);color:#202d21}
+#game #farm-budget{width:min(780px,100%);margin:10px auto;color:var(--hud-ink);border:1px solid var(--hud-border);border-radius:14px;background:var(--hud);padding:10px 14px}
+#farm-budget h2{font:1.12rem Georgia,serif;margin:0 0 6px}
+#farm-budget p{margin:4px 0;line-height:1.4}
+#farm-budget .meters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;font-size:.84rem}
+#farm-budget .meters div{min-width:0;padding:6px 8px;background:#244333;border-radius:7px}
+#farm-budget strong,#farm-budget meter{display:block;width:100%;color:#ffe0a8}
+#farm-budget #farm-hint,#farm-budget #farm-goal,#farm-budget #farm-notice{font-size:.84rem;color:var(--hud-soft)}
+#game .field-dialog{width:min(760px,calc(100% - 18px));max-height:85dvh;color:#f8f0d9;background:#163229;border:1px solid #b7b890;border-radius:15px;padding:14px;overflow:auto;box-sizing:border-box}
+#game .field-dialog::backdrop{background:#081e1ac7}
+#game .field-dialog header{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+#game .field-dialog h2{font:1.5rem Georgia,serif;margin:0}
+#game .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr));gap:8px}
+#game .part-card{display:flex;flex-direction:column;gap:6px;background:#244738;border:1px solid #daca925c;border-radius:10px;padding:10px}
+#game .part-card h3,#game .part-card p{margin:0;line-height:1.35}
+#game .part-card p,#game .part-card ul{font-size:.88rem;color:#e3ebce}
+#game .part-card ul,#game .inspect-stats{margin:0 0 4px;padding-left:18px;line-height:1.35}
+#game .part-card .card-art{width:100%;height:75px;object-fit:contain;background:#132e29;border-radius:7px}
+#game .part-card button{margin-top:auto}
+#game .part-card button:disabled{opacity:.64}
+#game .part-card .unlock{color:#ffe0a8}
+#game .inspect-stats{font-size:.78rem;color:#f1dfa8}
+#game .inspect-stats+.crop{margin-top:6px}
+#game .coastal-details{pointer-events:none}
+#game .coastal-ripple{animation:tide-shift 9s ease-in-out infinite alternate}
+@keyframes tide-shift{to{transform:translateX(9px);opacity:.36}}
+.paused #game .coastal-ripple{animation-play-state:paused}
+@media(prefers-reduced-motion:reduce){#game .coastal-ripple{animation:none}}
+@media(max-width:530px){#farm-budget .meters{grid-template-columns:1fr 1fr}#farm-budget .meters div:last-child{grid-column:1/-1}}
+
+@media(min-width:491px) and (max-width:680px){#game #palette button{min-width:36px;padding:4px}}

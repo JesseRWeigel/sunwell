@@ -1,0 +1,88 @@
+'use strict';
+((root)=>{
+const rules={
+ tank:{goldfish:{waste:6,watts:20,kind:'Ornamental'},tilapia:{waste:10,watts:26,kind:'Edible species',unlock:'harvest'},trout:{waste:12,watts:34,kind:'Edible species',unlock:'night'}},
+ pipe:{copper:{},blue:{},glass:{}},
+ filter:{clay:{capacity:8,watts:0},moving:{capacity:16,watts:8,unlock:'loop'}},
+ bed:{lettuce:{need:3,growth:.30},basil:{need:4,growth:.24},tomato:{need:8,growth:.16,unlock:'harvest'},flower:{need:3,growth:.21}},
+ solar:{silicon:{watts:100},glass:{watts:60},tandem:{watts:170,unlock:'night'}},
+ battery:{starter:{wh:280},bank:{wh:560,unlock:'night'}},
+ lamp:{amber:{watts:6},jade:{watts:6}}
+};
+const habitats={
+ mountain:{name:'Mountain Glasshouse',sun:.85,temperatures:{goldfish:1,tilapia:.8,trout:1},summary:'Sheltered stone terraces. Rated solar × 0.85; cool water favors trout over tilapia.'},
+ coast:{name:'Tideglass Coast',sun:1,temperatures:{goldfish:1,tilapia:1,trout:.8},summary:'A sunny coastal terrace. Rated solar × 1.0; warmer water favors tilapia over trout.'}
+};
+const milestones={loop:'Close and power your first water loop',harvest:'Harvest your first crop',night:'Keep a connected pump running through the night'};
+const fresh=()=>({hour:8,day:1,charge:0,nightHours:0,achieved:{}});
+const atNight=hour=>hour<6||hour>=18;
+const sum=(list,fn)=>list.reduce((n,i)=>n+fn(i),0);
+const r=o=>rules[o.t][o.v];
+function budget(board,water,state,habitat='mountain'){
+ const items=board.filter(Boolean), habitatRules=habitats[habitat];
+ const capacity=sum(items.filter(o=>o.t==='battery'),o=>r(o).wh);
+ const rated=sum(items.filter(o=>o.t==='solar'),o=>r(o).watts);
+ const darkness=atNight(state.hour);
+ const solar=darkness?0:Math.round(rated*habitatRules.sun);
+ const pump=sum(items.filter(o=>o.t==='tank'||o.t==='filter'),o=>r(o).watts);
+ const lamps=darkness?sum(items.filter(o=>o.t==='lamp'),o=>r(o).watts):0;
+ const charge=Math.max(0,Math.min(state.charge,capacity));
+ const pumpOn=pump>0&&solar+charge>=pump;
+ const lampsOn=lamps>0&&(!pump||pumpOn)&&solar+charge-(pumpOn?pump:0)>=lamps;
+ const tileStats=new Map();
+ let waste=0,filter=0,nutrients=0,crops=0;
+ for(const group of water.groups){
+   const tanks=group.filter(i=>board[i].t==='tank'), beds=group.filter(i=>board[i].t==='bed');
+   const load=sum(tanks,i=>r(board[i]).waste);
+   const room=sum(group.filter(i=>board[i].t==='filter'),i=>r(board[i]).capacity);
+   const need=sum(beds,i=>r(board[i]).need);
+   const feed=pumpOn?Math.min(load,room):0;
+   const temperature=Math.min(...tanks.map(i=>habitatRules.temperatures[board[i].v]));
+   const stress=load>room?room/load:1;
+   const factor=(need?Math.min(1,feed/need):0)*stress*temperature;
+   for(const i of group)tileStats.set(i,{load,room,need,feed,factor,temperature});
+   waste+=load;filter+=room;crops+=need;nutrients+=feed;
+ }
+ return {capacity,rated,solar,pump,lamps,charge,pumpOn,lampsOn,darkness,tileStats,waste,filter,nutrients,crops,
+   nextCharge:Math.max(0,Math.min(capacity,charge+solar-(pumpOn?pump:0)-(lampsOn?lamps:0)))};
+}
+// Each tick represents one game hour. Energy is W × one hour, in Wh.
+// Waste, filter and crop values are relative game units per day, not stocking advice.
+function advance(board,water,state,habitat,hours=6){
+ const next={...state,achieved:{...state.achieved}};
+ const layout=board.slice();
+ let grown=0,stalled=0;
+ for(let i=0;i<hours;i++){
+   if(next.hour===18)next.nightHours=0;
+   const b=budget(layout,water,next,habitat);
+   next.charge=b.nextCharge;
+   if(b.pumpOn&&water.wet.size){
+     next.achieved.loop=true;
+     if(atNight(next.hour))next.nightHours++;
+     for(const [pos,s] of b.tileStats){
+       const o=layout[pos];
+       if(o.t!=='bed'||o.g>=1)continue;
+       const g=Math.min(1,o.g+r(o).growth*s.factor/6);
+       if(g>o.g){grown++;layout[pos]={...o,g};}
+     }
+   }else stalled++;
+   next.hour=(next.hour+1)%24;
+   if(next.hour===0)next.day++;
+   if(next.hour===6&&next.nightHours===12)next.achieved.night=true;
+ }
+ return {layout,next,grown,stalled};
+}
+function stats(t,v,habitat='mountain'){
+ const a=rules[t][v];
+ if(t==='tank')return [a.waste+' waste units/day',a.watts+' W pump', 'Up to '+Math.floor(a.waste/3)+' lettuce beds with matching filtration',a.kind,habitats[habitat].temperatures[v]===1?'Suited to this habitat':'20% slower crops in this habitat'];
+ if(t==='filter')return [a.capacity+' waste units/day capacity',a.watts+' W draw'];
+ if(t==='bed')return [a.need+' nutrient units/day',Math.ceil(1/a.growth*6)+' powered hours to mature in ideal conditions'];
+ if(t==='solar')return [a.watts+' W rated',Math.round(a.watts*habitats[habitat].sun)+' W in this habitat by day','0 W at night'];
+ if(t==='battery')return [a.wh+' Wh storage','About '+(a.wh/20)+' hours for one 20 W goldfish pump'];
+ if(t==='lamp')return [a.watts+' W at night','Pump gets power first'];
+ return ['0 W draw','Same flow as the other finishes'];
+}
+const api={rules,habitats,milestones,fresh,atNight,budget,advance,stats};
+if(typeof module!=='undefined')module.exports=api;
+else root.sunwellSystems=api;
+})(globalThis);

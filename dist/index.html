@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#182923">
+<title>Sunwell | An aquaponics greenhouse</title>
+<link rel="stylesheet" href="greenhouse.css">
+<link rel="stylesheet" href="hud.css">
+<link rel="stylesheet" href="terrace-view.css">
+<link rel="stylesheet" href="terrace-life.css">
+<link rel="stylesheet" href="night-light.css">
+<link rel="stylesheet" href="steward.css">
+</head>
+<body>
+<main id="game">
+<svg class="icon-defs" width="0" height="0" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+<symbol id="i-fish" viewBox="0 0 24 24"><path d="M2 12c5.1-6.1 10.7-7 15.7-2.3L22 7v10l-4.3-2.7C12.7 19 7.1 18.1 2 12Z"/><path d="M6.8 11.9h.2m6.8-3.4c-1.2 2.4-1.2 4.7 0 7"/></symbol>
+<symbol id="i-pipe" viewBox="0 0 24 24"><path d="M3 6h10a5 5 0 0 1 5 5v10m-5 0V11H3M3 5v7m9 9h7"/></symbol>
+<symbol id="i-filter" viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="16" rx="3"/><path d="M5 12h14m-9-4h.1m4 1h.1m0 6h.1m-4 1h.1"/></symbol>
+<symbol id="i-bed" viewBox="0 0 24 24"><path d="M12 14V9m0 4C11 8 8 7 5 8c0 4 3 5 7 5Zm0-1c1-5 4-6 7-6 0 4-3 6-7 6ZM3 15h18l-2 6H5Z"/></symbol>
+<symbol id="i-solar" viewBox="0 0 24 24"><path d="M5 9h14l2 10H3Zm7 0v10M4 14h16m-8-8V3M6 6 4 4m14 2 2-2"/></symbol>
+<symbol id="i-battery" viewBox="0 0 24 24"><rect x="4" y="7" width="16" height="13" rx="3"/><path d="M9 7V4m6 3V4m-6 10h6m-3-3v6"/></symbol>
+<symbol id="i-lamp" viewBox="0 0 24 24"><path d="M8 4h8l3 11H5Zm4 11v5m-5 0h10"/></symbol>
+<symbol id="i-erase" viewBox="0 0 24 24"><path d="M4 15 13 6a2 2 0 0 1 3 0l4 4a2 2 0 0 1 0 3l-7 7H9Zm6-6 8 8M13 20h8"/></symbol>
+<symbol id="i-inspect" viewBox="0 0 24 24"><circle cx="10" cy="10" r="5.5"/><path d="m14 14 6 6"/></symbol>
+<symbol id="i-full" viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/></symbol>
+<symbol id="i-small" viewBox="0 0 24 24"><path d="M4 9h5V4m11 5h-5V4M9 20v-5H4m11 5v-5h5"/></symbol>
+<symbol id="i-sound" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3Zm12 1a3 3 0 0 1 0 4m2-7a6 6 0 0 1 0 10"/></symbol>
+<symbol id="i-mute" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3Zm12 0 6 6m0-6-6 6"/></symbol>
+<symbol id="i-watch" viewBox="0 0 24 24"><path d="M2 12c6-9 14-9 20 0-6 9-14 9-20 0Z"/><circle cx="12" cy="12" r="2.6"/></symbol>
+<symbol id="i-pause" viewBox="0 0 24 24"><path d="M9 5v14m6-14v14"/></symbol>
+<symbol id="i-go" viewBox="0 0 24 24"><path d="m8 5 11 7-11 7Z"/></symbol>
+<symbol id="i-undo" viewBox="0 0 24 24"><path d="M4 10h10a5 5 0 0 1 0 10M4 10l5-5m-5 5 5 5"/></symbol>
+<symbol id="i-help" viewBox="0 0 24 24"><path d="M9 8a3 3 0 1 1 5 2c-1.3 1-2 1.6-2 3m0 4h.1"/><circle cx="12" cy="12" r="9"/></symbol>
+</svg>
+<section class="workspace" aria-label="Greenhouse game">
+<div class="garden" id="garden">
+<div class="view-label"><span id="phase">Mountain greenhouse</span><strong id="flow">No fish tank yet</strong></div>
+<svg viewBox="0 0 1000 620" id="scene" aria-label="Playable greenhouse floor plan"></svg>
+<button id="showcase" type="button" hidden>Visit the overlook</button>
+</div>
+<div class="game-chrome">
+<div class="game-title"><span class="over">MOUNTAIN GLASSHOUSE</span><h1>Sunwell</h1></div>
+<div class="icon-actions" role="group" aria-label="Display and sound">
+<button id="watch" class="game-icon" type="button" title="Watch mode" aria-label="Watch mode" aria-pressed="false"><svg><use href="#i-watch"></use></svg></button>
+<button id="motion" class="game-icon" type="button" title="Pause scenery" aria-label="Pause scenery" aria-pressed="false"><svg class="off"><use href="#i-pause"></use></svg><svg class="on"><use href="#i-go"></use></svg></button>
+<button id="music" class="game-icon" type="button" title="Sound" aria-label="Sound" aria-pressed="false"><svg class="off"><use href="#i-mute"></use></svg><svg class="on"><use href="#i-sound"></use></svg></button>
+<button id="fullscreen" class="game-icon" type="button" title="Full screen" aria-label="Full screen" aria-pressed="false"><svg class="off"><use href="#i-full"></use></svg><svg class="on"><use href="#i-small"></use></svg></button>
+</div>
+</div>
+<div id="terrace-view" role="group" aria-label="Greenhouse camera" hidden>
+<span class="sr-only">Choose a half of the greenhouse for larger building tiles.</span>
+<button type="button" data-view="all" aria-pressed="true" aria-controls="scene">Whole terrace</button>
+<button type="button" data-view="west" aria-pressed="false" aria-controls="scene">West beds</button>
+<button type="button" data-view="east" aria-pressed="false" aria-controls="scene">East beds</button>
+</div>
+<div id="tutorial" class="lesson" hidden>
+<div aria-live="polite"><div class="lesson-count" id="lessonCount"></div><h2 id="lessonTitle"></h2><p id="lessonText"></p></div>
+<div class="lesson-actions"><button id="lessonNext" type="button" hidden></button><button id="lessonSkip" type="button">Skip guide</button></div>
+</div>
+<aside id="tools" aria-label="Building tools">
+<div id="observe"><h2 id="infoTitle">Your greenhouse</h2><p id="info">Pick something from the workbench, or inspect a tile.</p></div>
+<div class="workbench">
+<div class="workbench-row">
+<div id="palette" role="group" aria-label="Build palette"></div>
+<button id="undo" class="game-icon" type="button" aria-label="Undo" title="Undo" disabled><svg><use href="#i-undo"></use></svg></button>
+<button id="help" class="game-icon" type="button" aria-label="Start a guided build" title="Start a guided build"><svg><use href="#i-help"></use></svg></button>
+</div>
+<div class="workbench-row variants-area"><div class="variants"><button type="button" id="variant" hidden>Browse parts</button></div><button id="grow" type="button" title="Let the plants grow">Let it grow</button></div>
+</div>
+<p id="notice" class="sr-only" role="status">Choose a tile or a tool.</p>
+<div id="farm-options" role="group" aria-label="Greenhouse mode and habitat">
+<button type="button" id="creative" aria-pressed="true" title="Build freely with all parts available">Creative</button>
+<button type="button" id="steward" aria-pressed="false" title="Build up from basic parts and balance your systems">Stewardship</button>
+<button type="button" id="habitat">Habitat</button>
+</div>
+<section id="farm-budget" aria-label="Farm systems" hidden>
+<h2 id="farm-clock"></h2>
+<div class="meters">
+<div>Solar / demand<strong id="farm-power"></strong></div>
+<div>Battery<strong id="farm-charge"></strong><meter id="farm-meter" aria-label="Battery charge"></meter></div>
+<div>Connected loops<strong id="farm-water"></strong></div>
+</div>
+<p id="farm-hint"></p><p id="farm-goal"></p><p id="farm-notice" role="status"></p>
+</section>
+<dialog id="field-dialog" class="field-dialog" aria-labelledby="field-title">
+<header><h2 id="field-title"></h2><form method="dialog"><button type="submit" aria-label="Close catalog">Close</button></form></header>
+<div class="cards" id="field-cards"></div>
+</dialog>
+</aside>
+</section>
+<audio id="score" loop preload="none"><source src="after-the-rain.ogg" type="audio/ogg"><source src="after-the-rain.mp3" type="audio/mpeg"></audio>
+</main>
+<script src="terrace-view.js"></script>
+<script src="tutorial.js"></script>
+<script src="terrace-life.js"></script>
+<script src="plantcraft.js"></script>
+<script src="courtyard.js"></script>
+<script src="terrace-stone.js"></script>
+<script src="systems.js"></script>
+<script src="greenhouse.js"></script>
+</body>
+</html>

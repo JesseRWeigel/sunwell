@@ -1,0 +1,16 @@
+/* Continuous day grade and local spill; the clock freezes with Pause. */
+#scene .dusk-horizon{opacity:var(--horizon-strength,0);mix-blend-mode:screen}
+#scene .moon-veil{opacity:var(--moon-strength,0);mix-blend-mode:screen}
+#scene .terrace-lighting{opacity:var(--lamp-strength,0);mix-blend-mode:screen}
+#scene .terrace-light-wick{opacity:.62}
+#scene .terrace-reflection .glint-main{opacity:.59;transform:translateX(var(--glint-shift,0px))}
+#scene .terrace-reflection .glint-small{opacity:.33;transform:translateX(var(--glint-shift,0px))}
+/* Moving silhouette of the glass framing, and reflected water along the stone edge. */
+#scene .courtyard-glass{opacity:calc(.40 - var(--scene-dusk,0)*.37);transform:translateX(calc(var(--shadow-x,0px)*2.15))}
+#scene .courtyard-waterlight{opacity:calc(.5 - var(--scene-dusk,0)*.22)}
+#scene .courtyard-waterlight-motion{animation:court-shimmer 8s ease-in-out infinite alternate}
+#scene .courtyard-frond{animation:court-breeze 6s ease-in-out infinite alternate;animation-delay:var(--frond-delay,0s)}
+.paused #scene .courtyard-waterlight-motion,.paused #scene .courtyard-frond{animation-play-state:paused}
+@keyframes court-shimmer{from{transform:translateY(-2px);opacity:.21}to{transform:translateY(5px);opacity:.52}}
+@keyframes court-breeze{from{transform:rotate(-3deg)}to{transform:rotate(4deg)}}
+@media(prefers-reduced-motion:reduce){#scene .courtyard-waterlight-motion,#scene .courtyard-frond{animation:none}}
