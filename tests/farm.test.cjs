@@ -62,3 +62,22 @@ test('habitats alter light and applicable species, not construction',()=>{
  assert.ok(coast.tileStats.get(17).factor>mountain.tileStats.get(17).factor);
  assert.equal(g.energy(g.starter()),3);
 });
+test('overnight outlook matches the real timeline and does not change the farm',()=>{
+ const a=make({battery:true}),state={...s.fresh(),hour:18,charge:280},water=g.loops(a);
+ const before=structuredClone({a,state});
+ assert.deepEqual(s.overnightOutlook(a,water,state,'mountain'),{current:true,hours:12,powered:12,dawnCharge:40});
+ assert.deepEqual({a,state},before);
+ a[24]=g.item('lamp','amber');
+ assert.deepEqual(s.overnightOutlook(a,water,state,'mountain'),{current:true,hours:12,powered:11,dawnCharge:0});
+ const played=s.advance(a,water,state,'mountain',12);
+ assert.equal(played.next.charge,0);
+ assert.equal(played.next.achieved.night,undefined);
+});
+test('daylight recharge, partial nights, and unconnected loops are represented honestly',()=>{
+ const a=make({battery:true}),water=g.loops(a);
+ assert.deepEqual(s.overnightOutlook(a,water,{...s.fresh(),hour:17},'mountain'),{current:false,hours:12,powered:3,dawnCharge:5});
+ assert.deepEqual(s.overnightOutlook(a,water,{...s.fresh(),hour:17},'coast'),{current:false,hours:12,powered:4,dawnCharge:0});
+ assert.deepEqual(s.overnightOutlook(a,water,{...s.fresh(),hour:4,charge:20},'coast'),{current:true,hours:2,powered:1,dawnCharge:0});
+ a[10]=null;
+ assert.equal(s.overnightOutlook(a,g.loops(a),s.fresh(),'mountain'),null);
+});

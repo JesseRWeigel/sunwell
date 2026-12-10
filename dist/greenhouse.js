@@ -403,6 +403,11 @@ function fieldStatus(){
  document.querySelector('.game-title .over').textContent=sim.habitats[habitats[mode]].name.toUpperCase();
  if(!isSteward)return;
  const water=loops(board),b=sim.budget(board,water,farm,habitats.steward);
+ const outlook=sim.overnightOutlook(board,water,farm,habitats.steward),outlookLine=$('farm-outlook');
+ outlookLine.hidden=!outlook;
+ outlookLine.textContent=!outlook?'':(outlook.current?'Until dawn: ':'Tonight: ')+
+   outlook.powered+' of '+outlook.hours+' hours of circulation · '+outlook.dawnCharge+' Wh left at dawn.'+
+   (outlook.powered<outlook.hours?' Try adding daytime charging or storage, or reducing the load.':'');
  const localFault=[...b.tileStats.values()].find(o=>o.load>o.room||o.need>o.feed);
  const fmt=(n)=>String(Math.round(n));
  $('farm-clock').textContent='Day '+farm.day+' · '+String(farm.hour).padStart(2,'0')+':00';

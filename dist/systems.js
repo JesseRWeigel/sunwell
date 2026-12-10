@@ -72,6 +72,25 @@ function advance(board,water,state,habitat,hours=6){
  }
  return {layout,next,grown,stalled};
 }
+// Preview the same hourly budget used by advance without advancing the farm.
+function overnightOutlook(board,water,state,habitat){
+ if(!water.wet.size)return null;
+ const current=atNight(state.hour);
+ const projection={hour:state.hour,charge:state.charge};
+ while(!atNight(projection.hour)){
+   projection.charge=budget(board,water,projection,habitat).nextCharge;
+   projection.hour++;
+ }
+ let hours=0,powered=0;
+ while(atNight(projection.hour)){
+   const b=budget(board,water,projection,habitat);
+   hours++;
+   if(b.pumpOn)powered++;
+   projection.charge=b.nextCharge;
+   projection.hour=(projection.hour+1)%24;
+ }
+ return {current,hours,powered,dawnCharge:projection.charge};
+}
 function stats(t,v,habitat='mountain'){
  const a=rules[t][v];
  if(t==='tank')return [a.waste+' waste units/day',a.watts+' W pump', 'Up to '+Math.floor(a.waste/3)+' lettuce beds with matching filtration',a.kind,habitats[habitat].temperatures[v]===1?'Suited to this habitat':'20% slower crops in this habitat'];
@@ -82,7 +101,7 @@ function stats(t,v,habitat='mountain'){
  if(t==='lamp')return [a.watts+' W at night','Pump gets power first'];
  return ['0 W draw','Same flow as the other finishes'];
 }
-const api={rules,habitats,milestones,fresh,atNight,budget,advance,stats};
+const api={rules,habitats,milestones,fresh,atNight,budget,advance,overnightOutlook,stats};
 if(typeof module!=='undefined')module.exports=api;
 else root.sunwellSystems=api;
 })(globalThis);
