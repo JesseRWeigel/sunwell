@@ -441,6 +441,7 @@ function fieldStatus(){
 }
 function setMode(next){
  if(mode===next||document.body.classList.contains('guided'))return;
+ window.sunwellTutorial?.dismissConfirmation?.();
  save();mode=next;saveSettings();loadMode();undo=[];selected=-1;focus=0;tool='inspect';variant='';setPreview(null);toolUI();
  $('farm-notice').textContent='';refresh();
 }
@@ -501,6 +502,6 @@ setInterval(()=>{const now=performance.now(),dt=Math.min(1000,now-last);last=now
  if(paused||document.hidden||reduced.matches||(mode==='steward'&&!showcase))return;
  light+=dt/29000;tint();
 },240);
-palette();toolUI();window.sunwellTutorial?.initialize({hasSave,reset(snapshot){board=Array.isArray(snapshot)&&snapshot.length===W*H&&snapshot.every(o=>!o||(data[o.t]?.[o.v]&&Number.isFinite(o.g)))?snapshot.slice():Array(W*H).fill(null);undo=[];selected=-1;focus=0;save();refresh()},choose(t){$('palette').querySelector('[data-tool="'+t+'"]')?.click()}});refresh();
+palette();toolUI();window.sunwellTutorial?.initialize({hasSave,isCreative:()=>mode==='creative',reset(snapshot){if(mode!=='creative')return;board=Array.isArray(snapshot)&&snapshot.length===W*H&&snapshot.every(o=>!o||(data[o.t]?.[o.v]&&Number.isFinite(o.g)))?snapshot.slice():Array(W*H).fill(null);undo=[];selected=-1;focus=0;save();refresh()},choose(t){$('palette').querySelector('[data-tool="'+t+'"]')?.click()}});refresh();
 }
 })();
