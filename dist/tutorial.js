@@ -46,6 +46,11 @@ if(typeof document !== 'undefined') (() => {
     if(button) get('lessonNext').textContent = button;
     get('lessonSkip').textContent = skip;
   }
+  function dismissConfirmation() {
+    if(!confirming) return;
+    confirming=false;
+    guide.hidden=true;
+  }
   function clearHighlights(){
     get('scene').querySelectorAll('.lesson-tile').forEach(tile => {tile.classList.remove('lesson-tile');tile.removeAttribute('aria-description');});
     grow.classList.remove('lesson-action');
@@ -68,6 +73,7 @@ if(typeof document !== 'undefined') (() => {
     remember();
   }
   function begin(keep) {
+    if(!api.isCreative?.()) return;
     active=true;
     confirming=false;
     doneHint=false;
@@ -78,6 +84,7 @@ if(typeof document !== 'undefined') (() => {
     api.reset();
   }
   function restore() {
+    if(!api.isCreative?.()) return;
     const a=previous;
     previous=null;
     finish();
@@ -98,14 +105,16 @@ if(typeof document !== 'undefined') (() => {
       if(Array.isArray(old?.previous)&&old.previous.length===40) previous=old.previous;
       updateHelp();
       if(!api.hasSave) begin(false);
-      else if(old?.active) active=true;
+      else if(api.isCreative?.()&&old?.active) active=true;
 
       get('help').onclick=() => {
+        if(!api.isCreative?.()) return;
         confirming=true;
         if(previous) display('Return to your earlier greenhouse?', 'This guided build will be replaced by the greenhouse you saved before starting.', 'FIELD GUIDE', 'Return to earlier greenhouse', 'Stay here');
         else display('Try a guided build?', 'Start with a bare floor. You can return to this greenhouse from the guide button afterward.', 'FIELD GUIDE', 'Start guide', 'Stay here');
       };
       get('lessonNext').onclick=() => {
+        if(!api.isCreative?.()) return;
         if(confirming) {
           if(previous) {restore();updateHelp();}
           else {begin(true);updateHelp();}
@@ -113,13 +122,16 @@ if(typeof document !== 'undefined') (() => {
         else if(doneHint) {finish();get('palette').querySelector('[data-tool="inspect"]')?.focus();}
       };
       get('lessonSkip').onclick=() => {
-        if(confirming) {confirming=false;guide.hidden=true;get('help').focus();return;}
+        if(!api.isCreative?.()) return;
+        if(confirming) {dismissConfirmation();get('help').focus();return;}
         finish();
         status.textContent='Build freely. Nothing spoils while you’re away.';
         get('palette').querySelector('[data-tool="inspect"]')?.focus();
       };
     },
+    dismissConfirmation,
     render(snapshot) {
+      if(!api.isCreative?.()) return;
       last=snapshot;
       if(!active) return;
       document.body.classList.add('guided');
