@@ -106,3 +106,18 @@ test('on a dense board an actual open return remains dry and an intact one still
  assert.equal(layout[38].g,0);
  assert.equal(layout[8].g,.30);
 });
+
+test('inspection distinguishes loss of power from a broken return and locates local growth limits',()=>{
+ const a=make(),f=s.fresh();
+ const condition=(board,tile,state=f,habitat='mountain')=>{
+  const b=s.budget(board,g.loops(board),state,habitat);
+  return s.loopConditions(b.tileStats.get(tile),b.pumpOn);
+ };
+ assert.deepEqual(condition(a,9),['Balanced loop.']);
+ assert.match(condition(a,9,{...f,hour:18})[0],/closed, but the pump is off/);
+ const broken=a.slice();broken[10]=null;
+ assert.match(condition(broken,9)[0],/No filtered return loop/);
+ const warm=make({fish:'trout',bed:'tomato'});
+ assert.match(condition(warm,9,f,'coast').join(' '),/Fish waste exceeds.*temperature slows/);
+ assert.match(condition(make({bed:'tomato'}),9)[0],/Not enough nutrients/);
+});
