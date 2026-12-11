@@ -91,6 +91,16 @@ function overnightOutlook(board,water,state,habitat){
  }
  return {current,hours,powered,dawnCharge:projection.charge};
 }
+// Describe an inspected tile's conditions separately from the raw game units.
+function loopConditions(link,pumpOn){
+ if(!link)return ['No filtered return loop. Connect the tank, pipe, filter and bed in a square.'];
+ if(!pumpOn)return ['Loop is closed, but the pump is off. Check solar power or stored energy.'];
+ const conditions=[];
+ if(link.load>link.room)conditions.push('Fish waste exceeds this loop’s filter capacity. Add filtration or choose lower-waste fish.');
+ if(link.feed<link.need)conditions.push('Not enough nutrients for these crops. Reduce demand or improve nutrient supply.');
+ if(link.temperature<1)conditions.push('This habitat’s water temperature slows crop growth in this loop.');
+ return conditions.length?conditions:['Balanced loop.'];
+}
 function stats(t,v,habitat='mountain'){
  const a=rules[t][v];
  if(t==='tank')return [a.waste+' waste units/day',a.watts+' W pump', 'Up to '+Math.floor(a.waste/3)+' lettuce beds with matching filtration',a.kind,habitats[habitat].temperatures[v]===1?'Suited to this habitat':'20% slower crops in this habitat'];
@@ -101,7 +111,7 @@ function stats(t,v,habitat='mountain'){
  if(t==='lamp')return [a.watts+' W at night','Pump gets power first'];
  return ['0 W draw','Same flow as the other finishes'];
 }
-const api={rules,habitats,milestones,fresh,atNight,budget,advance,overnightOutlook,stats};
+const api={rules,habitats,milestones,fresh,atNight,budget,advance,overnightOutlook,stats,loopConditions};
 if(typeof module!=='undefined')module.exports=api;
 else root.sunwellSystems=api;
 })(globalThis);

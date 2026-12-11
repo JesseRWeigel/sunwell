@@ -461,8 +461,9 @@ $('habitat').onclick=()=>{
 function detail(){const o=board[selected];const box=$('observe');box.querySelectorAll('.crop,.inspect-stats').forEach(e=>e.remove());if(selected<0){$('infoTitle').textContent='Your greenhouse';$('info').textContent='Pick a part from the workbench, or inspect a tile.';return;}
  $('infoTitle').textContent=o?data[o.t][o.v][0]:'Empty floor';$('info').textContent=o?data[o.t][o.v][1]:'Pick something from the build palette and place it on this tile.';
  if(o){const info=sim.stats(o.t,o.v,habitats[mode]);if(mode==='steward'&&watery(o)){
-  const water=loops(board),link=sim.budget(board,water,farm,habitats.steward).tileStats.get(selected);
-  info.push(link?'Loop: '+link.load+' waste / '+link.room+' capacity; '+link.feed+' nutrients / '+link.need+' needed':'Not in a closed return loop');
+  const water=loops(board),budget=sim.budget(board,water,farm,habitats.steward),link=budget.tileStats.get(selected);
+  info.push(...sim.loopConditions(link,budget.pumpOn));
+  if(link)info.push('Loop: '+link.load+' waste / '+link.room+' capacity; '+link.feed+' nutrients delivered / '+link.need+' needed');
  }box.append(listStats(info,'inspect-stats'));}
  if(o?.t==='bed'){const p=document.createElement('p');p.className='crop';p.textContent=o.g>=1?'Mature and ready to harvest':Math.round(o.g*100)+'% grown';box.append(p);if(o.g>=1){const i=selected;for(const [label,g,msg] of [['Harvest',o.v==='basil'?.45:0,'Harvested.'],['Collect seeds',0,'Seeds collected; fresh starts planted in this bed.']]){const b=document.createElement('button');b.className='crop';b.textContent=label;b.onclick=()=>{const a=board.slice();a[i]={...a[i],g};commit(a,msg,mode==='steward'&&label==='Harvest'?{...farm,achieved:{...farm.achieved,harvest:true}}:farm)};box.append(b);}}}
 }
