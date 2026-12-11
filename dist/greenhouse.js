@@ -29,15 +29,29 @@ function overlook(){
 const dirs=[[-1,0],[1,0],[0,-1],[0,1]];
 function neighbors(i){return dirs.map(([dx,dy])=>[i%W+dx,Math.floor(i/W)+dy]).filter(([x,y])=>x>=0&&x<W&&y>=0&&y<H).map(([x,y])=>key(x,y));}
 const watery=o=>o&&['tank','pipe','filter','bed'].includes(o.t);
-function loops(a){const wet=new Set(), growth=new Map(), links=new Map();let budget=26000;
+function loops(a){const wet=new Set(), growth=new Map(), links=new Map();
+ // Keep path searches bounded without letting one disconnected plumbing system
+ // consume the allowance of another. Tanks in the same system share the cap.
+ const componentByTile=new Map();
+ function componentAt(start){
+  const existing=componentByTile.get(start);
+  if(existing)return existing;
+  const component={remaining:26000},tiles=[start];
+  componentByTile.set(start,component);
+  for(const i of tiles)for(const j of neighbors(i)){
+   if(!watery(a[j])||componentByTile.has(j))continue;
+   componentByTile.set(j,component);tiles.push(j);
+  }
+  return component;
+ }
  for(let id=0;id<a.length;id++)if(a[id]?.t==='tank'){
   const start=neighbors(id).filter(j=>watery(a[j])&&a[j].t!=='tank'); if(start.length<2)continue;
-  const path=[id], seen=new Set([id]);
-  function walk(i,filter,bed){if(--budget<0)return;path.push(i);seen.add(i); if(a[i].t==='filter')filter=a[i].v;if(a[i].t==='bed')bed=true;
+  const component=componentAt(id),path=[id], seen=new Set([id]);
+  function walk(i,filter,bed){if(--component.remaining<0)return;path.push(i);seen.add(i); if(a[i].t==='filter')filter=a[i].v;if(a[i].t==='bed')bed=true;
    for(const j of neighbors(i)){if(j===id){if(path.length>=4&&filter&&bed){for(const [k,p] of path.entries()){wet.add(p);if(!links.has(p))links.set(p,new Set());links.get(p).add(path[(k+1)%path.length]);links.get(p).add(path[(k+path.length-1)%path.length]);if(a[p].t==='bed')growth.set(p,Math.max(growth.get(p)||0,a[id].v==='tilapia'?.75:a[id].v==='trout'&&filter!=='moving'?.6:1));}}}
-   else if(!seen.has(j)&&watery(a[j])&&a[j].t!=='tank'&&budget>0)walk(j,filter,bed);}
+   else if(!seen.has(j)&&watery(a[j])&&a[j].t!=='tank'&&component.remaining>0)walk(j,filter,bed);}
    path.pop();seen.delete(i);}
-  for(const k of start)if(budget>0)walk(k,null,false);
+  for(const k of start)if(component.remaining>0)walk(k,null,false);
  }
  const groups=[], visited=new Set();
  for(const i of wet)if(!visited.has(i)){

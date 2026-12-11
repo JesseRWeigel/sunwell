@@ -81,3 +81,28 @@ test('daylight recharge, partial nights, and unconnected loops are represented h
  a[10]=null;
  assert.equal(s.overnightOutlook(a,g.loops(a),s.fresh(),'mountain'),null);
 });
+function expandedGreenhouse(columns){
+ const a=Array(40).fill(null);
+ for(let y=0;y<5;y++)for(let x=0;x<columns;x++)a[g.key(x,y)]=g.item('pipe','copper');
+ if(columns)for(const [i,t,v] of [[0,'tank','goldfish'],[1,'filter','clay'],[8,'bed','lettuce']])a[i]=g.item(t,v);
+ for(const [i,t,v] of [[30,'tank','goldfish'],[31,'pipe','copper'],[38,'bed','lettuce'],[39,'filter','clay'],[37,'solar','silicon']])a[i]=g.item(t,v);
+ return a;
+}
+test('dense disconnected pipes cannot starve an independent aquaponics loop',()=>{
+ for(const columns of [0,4,5]){
+   const a=expandedGreenhouse(columns),water=g.loops(a);
+   assert.equal(water.groups.length,columns?2:1,`west block width ${columns}`);
+   const {layout}=s.advance(a,water,s.fresh(),'mountain');
+   assert.equal(layout[38].g,.30);
+   if(columns)assert.equal(layout[8].g,.30);
+ }
+});
+test('on a dense board an actual open return remains dry and an intact one still runs',()=>{
+ const a=expandedGreenhouse(5);a[31]=null;
+ const water=g.loops(a);
+ assert.equal(water.groups.length,1);
+ assert.equal(water.wet.has(38),false);
+ const {layout}=s.advance(a,water,s.fresh(),'mountain');
+ assert.equal(layout[38].g,0);
+ assert.equal(layout[8].g,.30);
+});
