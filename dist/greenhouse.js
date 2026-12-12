@@ -467,7 +467,7 @@ function detail(){const o=board[selected];const box=$('observe');box.querySelect
  }box.append(listStats(info,'inspect-stats'));}
  if(o?.t==='bed'){const p=document.createElement('p');p.className='crop';p.textContent=o.g>=1?'Mature and ready to harvest':Math.round(o.g*100)+'% grown';box.append(p);if(o.g>=1){const i=selected;for(const [label,g,msg] of [['Harvest',o.v==='basil'?.45:0,'Harvested.'],['Collect seeds',0,'Seeds collected; fresh starts planted in this bed.']]){const b=document.createElement('button');b.className='crop';b.textContent=label;b.onclick=()=>{const a=board.slice();a[i]={...a[i],g};commit(a,msg,mode==='steward'&&label==='Harvest'?{...farm,achieved:{...farm.achieved,harvest:true}}:farm)};box.append(b);}}}
 }
-function refresh(){if(mode==='steward'&&!showcase)light=(farm.hour-6)*Math.PI/12;svg();detail();fieldStatus();$('undo').disabled=!undo.length;window.sunwellTutorial?.render({board,powered:energy(board)>0,wet:loops(board).wet,tool});}
+function refresh(){soundtrack.setHabitat(showcase?'mountain':habitats[mode]);if(mode==='steward'&&!showcase)light=(farm.hour-6)*Math.PI/12;svg();detail();fieldStatus();$('undo').disabled=!undo.length;window.sunwellTutorial?.render({board,powered:energy(board)>0,wet:loops(board).wet,tool});}
 function pick(i,keyboard){if(window.sunwellTutorial?.allowPlacement(i,tool)===false)return;setPreview(null);selected=i;focus=i;const o=board[i];
  if(tool==='inspect'){refresh();$('notice').textContent=o?'Inspecting '+data[o.t][o.v][0]+'.':'This space is ready to build.';}
  else if(tool==='erase'&&!o){refresh();$('notice').textContent='Already empty.';}
@@ -490,14 +490,17 @@ const viewToggle=$('showcase');
 function setShowcase(on){
  showcase=watch&&on;if(!showcase&&mode==='steward')light=(farm.hour-6)*Math.PI/12;
  viewToggle.textContent=showcase?'My greenhouse':'Visit the overlook';
+ soundtrack.setHabitat(showcase?'mountain':habitats[mode]);
  S.setAttribute('aria-label',showcase?'Example greenhouse with grown plants and swimming fish':'Playable greenhouse floor plan');
  svg();
 }
 viewToggle.onclick=()=>setShowcase(!showcase);
 $('watch').onclick=()=>{watch=!watch;document.body.classList.toggle('watching',watch);setPreview(null);viewToggle.hidden=!watch;window.sunwellTerraceView?.setWatching(watch);if(!watch&&showcase)setShowcase(false);$('watch').setAttribute('aria-pressed',String(watch));$('watch').setAttribute('aria-label',watch?'Back to building':'Watch greenhouse');$('watch').title=$('watch').getAttribute('aria-label');};
 $('motion').onclick=()=>{paused=!paused;document.body.classList.toggle('paused',paused);$('motion').setAttribute('aria-pressed',String(paused));$('motion').setAttribute('aria-label',paused?'Resume scenery':'Pause scenery');$('motion').title=$('motion').getAttribute('aria-label');};
-const score=$('score'),music=$('music');score.volume=.63;let request=0,wants=false;
-music.onclick=async()=>{const id=++request;wants=!wants;if(!wants)score.pause();else try{await score.play()}catch{if(id===request){wants=false;$('notice').textContent='Music could not play.';}}if(id===request){music.setAttribute('aria-label',wants?'Mute music':'Unmute music');music.title=music.getAttribute('aria-label');music.setAttribute('aria-pressed',String(wants));}};
+const soundtrack=window.sunwellSoundtrack.createSoundtrack({
+ media:[$('score'),$('score-next')], button:$('music'), habitat:habitats[mode],
+ report:msg=>$('notice').textContent=msg
+});
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');let last=performance.now();
 setInterval(()=>{const now=performance.now(),dt=Math.min(1000,now-last);last=now;
  if(paused||document.hidden||reduced.matches||(mode==='steward'&&!showcase))return;

@@ -94,3 +94,6 @@
 }
 #game #showcase{position:absolute;right:clamp(9px,2vw,27px);bottom:clamp(8px,2vw,25px);z-index:2;min-height:38px;padding:5px 12px;background:var(--hud);color:var(--hud-ink);border-color:var(--hud-border);font-size:clamp(.69rem,1.4vw,.83rem);border-radius:999px;box-shadow:0 3px 14px #0619119c}
 #game #showcase:hover,#game #showcase:focus-visible{background:#f4e7be;color:#193528}
+
+#game .music-credit{display:block;text-align:center;margin:10px 0 0;color:var(--moss)}
+#game .music-credit a{color:var(--paper);text-underline-offset:.2em}

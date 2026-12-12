@@ -14,6 +14,14 @@ To run locally, serve the files in `dist/` with a static web server, then open `
 Rates for fish waste, filtration and plant demand are illustrative game units. Watt and watt-hour accounting follows the game clock, with simplified solar output and no battery losses. Not fish-care instructions. Inspiration: [FAO aquaponics basics](https://www.fao.org/newsroom/story/Seven-rules-of-thumb-to-follow-in-aquaponics/en) and [U.S. DOE solar and storage](https://www.energy.gov/cmei/systems/solar-integration-solar-energy-and-storage-basics).
 
 ## Test
-`node --test tests/farm.test.cjs`
+`node --test tests/*.test.cjs`
 
-The included soundtrack is the original synthesized loop After the Rain.
+## Music
+Use the sound icon to opt in. Each habitat has its own playlist, with short crossfades between tracks. Mountain Glasshouse and Tideglass Coast recordings were generated locally with [ACE Music](https://acemusic.ai) v1 Flash. Only the rendered recordings are included, not the model or its runtime. The original synthesized track, *After the Rain*, remains as a fallback.
+
+Recording details (ACE Music v1 Flash local CLI v0.1.0, [model terms](https://huggingface.co/ACE-Music/ACE-Music-V1-Flash/blob/746e9c989fe1180c0e7ba0706c607bbfbe663799/LICENSE)):
+
+| Habitat | Tracks in playback order | Generation seed |
+| --- | --- | --- |
+| Mountain Glasshouse | Glasshouse Morning; Canopy Rhythm; Terrace Light; Rain on the Roof | 104; 104 (score); 147; 226 (score) |
+| Tideglass Coast | First Tide; Salt Mist; Harbor Lights | 237; 352 (score); 499 |
