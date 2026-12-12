@@ -121,3 +121,15 @@ test('inspection distinguishes loss of power from a broken return and locates lo
  assert.match(condition(warm,9,f,'coast').join(' '),/Fish waste exceeds.*temperature slows/);
  assert.match(condition(make({bed:'tomato'}),9)[0],/Not enough nutrients/);
 });
+
+test('six-hour preview counts distinct growing beds and reports the battery at the end',()=>{
+ const board=make({battery:true}), farm={...s.fresh(),hour:16,charge:0}, water=g.loops(board);
+ const before=structuredClone({board,farm});
+ const {layout,next,stalled}=s.advance(board,water,farm,'mountain',6);
+ const summary=g.describeAdvance(board,{layout,next,stalled});
+ assert.equal(summary,'Next 6 hours: 1 bed grows · 50 Wh left in storage.');
+ assert.deepEqual({board,farm},before);
+ board[17]={...board[17],g:1};
+ const mature=s.advance(board,g.loops(board),{...farm,hour:18},'mountain',6);
+ assert.equal(g.describeAdvance(board,mature),'Next 6 hours: no crops grow · circulation off for 6 of 6 hours · 0 Wh left in storage.');
+});
