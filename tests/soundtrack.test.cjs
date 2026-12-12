@@ -148,3 +148,33 @@ test('a blocked second deck switches to same-element playback at the track end',
   assert.equal(button.attrs['aria-pressed'],'true');
   assert.deepEqual(notices,[]);
 });
+test('switching habitats supersedes a stalled crossfade, ignoring stale settlements',async t=>{
+  for(const settle of ['resolve','reject']){
+    const {media,button,player,notices}=setup(t);
+    const [outgoing,next]=media;
+    button.click();await flush();
+    let settleStale;
+    next.onPlay=()=>{
+      if(next.src===playlists.mountain[1]){
+        return new Promise((resolve,reject)=>{settleStale=()=>settle==='resolve'?resolve():reject(new DOMException('Abandoned','AbortError'));});
+      }
+      next.paused=false;
+      return Promise.resolve();
+    };
+    outgoing.time(27);
+    assert.equal(next.attempts,1);
+    player.setHabitat('coast');
+    outgoing.paused=true;outgoing.ended=true;outgoing.time(30);
+    await flush();
+    assert.equal(next.src,playlists.coast[0]);
+    assert.equal(next.attempts,2);
+    settleStale();await flush();
+    next.time(3);
+    assert.equal(next.paused,false);
+    assert.equal(next.volume,.63);
+    assert.equal(outgoing.src,playlists.coast[1]);
+    assert.equal(button.attrs['aria-pressed'],'true');
+    assert.deepEqual(notices,[]);
+    player.stop();
+  }
+});
