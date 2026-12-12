@@ -62,9 +62,18 @@ function loops(a){const wet=new Set(), growth=new Map(), links=new Map();
  return {wet,growth,groups};}
 function energy(a){return a.reduce((n,o)=>n+(o?.t==='solar'?{silicon:2,glass:1,tandem:3}[o.v]:0),0);}
 function mature(a){const water=loops(a);return a.map((o,i)=>o?.t==='bed'&&o.g<1&&water.growth.has(i)&&energy(a)>0?{...o,g:Math.min(1,o.g+({lettuce:.3,basil:.23,tomato:.16,flower:.21}[o.v])*water.growth.get(i)*Math.min(1,energy(a)/2))}:o);}
-if(typeof module!=='undefined')module.exports={starter,overlook,loops,neighbors,energy,mature,item,key};
+const advanceHours=6;
+function describeAdvance(board,{layout,next,stalled}){
+ const growing=layout.filter((o,i)=>o?.t==='bed'&&o.g>board[i].g).length;
+ return 'Next '+advanceHours+' hours: '+(growing===0?'no crops grow':growing===1?'1 bed grows':growing+' beds grow')+
+  (stalled?' · circulation off for '+stalled+' of '+advanceHours+' hours':'')+' · '+next.charge+' Wh left in storage.';
+}
+if(typeof module!=='undefined')module.exports={starter,overlook,loops,neighbors,energy,mature,item,key,describeAdvance};
 if(typeof document!=='undefined'){
 const $=id=>document.getElementById(id), S=$('scene'), storeKey='sunwell-sandbox-1';
+const forecast=document.createElement('p');
+forecast.id='farm-next';
+$('farm-outlook').before(forecast);
 let board=starter(),tool='inspect',variant='',selected=-1,focus=0,undo=[],watch=false,showcase=false,paused=false,light=.97;
 const valid=a=>Array.isArray(a)&&a.length===W*H&&a.every(o=>!o||(Object.hasOwn(data,o.t)&&Object.hasOwn(data[o.t],o.v)&&Number.isFinite(o.g)));
 const read=k=>{try{return JSON.parse(localStorage.getItem(k));}catch{return null;}};
@@ -413,10 +422,18 @@ function fieldStatus(){
  $('help').hidden=isSteward||document.body.classList.contains('guided');
  $('creative').setAttribute('aria-pressed',String(!isSteward));
  $('steward').setAttribute('aria-pressed',String(isSteward));
- $('grow').textContent=isSteward?'Advance 6 hours':'Let it grow';
+ $('grow').textContent=isSteward?'Advance '+advanceHours+' hours':'Let it grow';
+ $('grow').title=isSteward?'Advance the farm clock':'Let the plants grow';
+ forecast.hidden=true;
+ $('grow').removeAttribute('aria-describedby');
  document.querySelector('.game-title .over').textContent=sim.habitats[habitats[mode]].name.toUpperCase();
  if(!isSteward)return;
  const water=loops(board),b=sim.budget(board,water,farm,habitats.steward);
+ if(water.wet.size){
+  forecast.textContent=describeAdvance(board,sim.advance(board,water,farm,habitats.steward,advanceHours));
+  forecast.hidden=false;
+  $('grow').setAttribute('aria-describedby',forecast.id);
+ }
  const outlook=sim.overnightOutlook(board,water,farm,habitats.steward),outlookLine=$('farm-outlook');
  outlookLine.hidden=!outlook;
  outlookLine.textContent=!outlook?'':(outlook.current?'Until dawn: ':'Tonight: ')+
@@ -482,7 +499,7 @@ $('variant').onclick=openCatalog;
 $('undo').onclick=()=>{if(undo.length){({board,farm}=undo.pop());save();refresh();notice('Undid the last change.');}};
 $('grow').onclick=()=>{
  if(mode==='steward'){
-  const next=sim.advance(board,loops(board),farm,habitats.steward);
+  const next=sim.advance(board,loops(board),farm,habitats.steward,advanceHours);
   commit(next.layout,next.grown?'Time passed. Connected crops grew.':next.stalled?'Time passed. Check pump power and the return loop.':'Time passed. No crops needed growth.',next.next);return;
  }
  const a=mature(board);if(a.every((o,i)=>o===board[i])){$('notice').textContent='No bed needs time right now. Connect a closed, powered loop or plant something new.';return;}commit(a,'Time passed gently. Connected plants grew.');};
