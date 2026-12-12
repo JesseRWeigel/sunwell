@@ -118,7 +118,18 @@ function createSoundtrack({media,button,habitat='mountain',report=()=>{},fadeSec
   const list=Object.hasOwn(playlists,key)?key:'fallback';
   if(target===list)return;
   target=list;
-  if(enabled){prepareIfIdle();tick();}
+  if(enabled){
+   // A slow play() must not hold the new habitat behind the old request.
+   // Clear the transition first so either late promise outcome is ignored.
+   if(fade?.start===null&&fade.next.track.list!==target){
+    const pending=fade.next;
+    fade=null;
+    pending.el.pause();
+    level(pending,0);
+    level(active,volume);
+   }
+   prepareIfIdle();tick();
+  }
  }
  function prepareIfIdle(){if(primed&&!fade)prepare();}
  function playActive(track){
