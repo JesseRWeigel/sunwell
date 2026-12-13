@@ -74,11 +74,12 @@ const $=id=>document.getElementById(id), S=$('scene'), storeKey='sunwell-sandbox
 const forecast=document.createElement('p');
 forecast.id='farm-next';
 $('farm-outlook').before(forecast);
-let board=starter(),tool='inspect',variant='',selected=-1,focus=0,undo=[],watch=false,showcase=false,paused=false,light=.97;
+let board=starter(),tool='inspect',variant='',selected=-1,focus=0,undo=[],watch=false,showcase=false,light=.97;
 const valid=a=>Array.isArray(a)&&a.length===W*H&&a.every(o=>!o||(Object.hasOwn(data,o.t)&&Object.hasOwn(data[o.t],o.v)&&Number.isFinite(o.g)));
 const read=k=>{try{return JSON.parse(localStorage.getItem(k));}catch{return null;}};
 const write=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));}catch{}};
 const settingsKey='sunwell-workshop-1', savedSettings=read(settingsKey);
+let paused=savedSettings?.paused===true;
 let mode=savedSettings?.mode==='steward'?'steward':'creative';
 let habitats={creative:'mountain',steward:'mountain'};
 for(const k of Object.keys(habitats))if(Object.hasOwn(sim.habitats,savedSettings?.habitats?.[k]))habitats[k]=savedSettings.habitats[k];
@@ -99,7 +100,7 @@ function loadMode(){
 }
 loadMode();
 const save=()=>{if(mode==='creative')write(storeKey,board);else write(settingsKey+'-farm',{board,farm});};
-const saveSettings=()=>write(settingsKey,{mode,habitats});
+const saveSettings=()=>write(settingsKey,{mode,habitats,paused});
 const notice=msg=>{$('notice').textContent=msg;$('farm-notice').textContent=mode==='steward'?msg:'';};
 const commit=(next,msg,nextFarm=farm)=>{
  undo.push({board,farm});if(undo.length>50)undo.shift();
@@ -513,7 +514,15 @@ function setShowcase(on){
 }
 viewToggle.onclick=()=>setShowcase(!showcase);
 $('watch').onclick=()=>{watch=!watch;document.body.classList.toggle('watching',watch);setPreview(null);viewToggle.hidden=!watch;window.sunwellTerraceView?.setWatching(watch);if(!watch&&showcase)setShowcase(false);$('watch').setAttribute('aria-pressed',String(watch));$('watch').setAttribute('aria-label',watch?'Back to building':'Watch greenhouse');$('watch').title=$('watch').getAttribute('aria-label');};
-$('motion').onclick=()=>{paused=!paused;document.body.classList.toggle('paused',paused);$('motion').setAttribute('aria-pressed',String(paused));$('motion').setAttribute('aria-label',paused?'Resume scenery':'Pause scenery');$('motion').title=$('motion').getAttribute('aria-label');};
+const motion=$('motion');
+function renderMotion(){
+ document.body.classList.toggle('paused',paused);
+ motion.setAttribute('aria-pressed',String(paused));
+ motion.setAttribute('aria-label',paused?'Resume scenery':'Pause scenery');
+ motion.title=motion.getAttribute('aria-label');
+}
+motion.onclick=()=>{paused=!paused;renderMotion();saveSettings();};
+renderMotion();
 const soundtrack=window.sunwellSoundtrack.createSoundtrack({
  media:[$('score'),$('score-next')], button:$('music'), habitat:habitats[mode],
  report:msg=>$('notice').textContent=msg
