@@ -383,12 +383,12 @@ function thumbnail(t,v){
  h.innerHTML='<svg width="100%" height="100%" viewBox="'+(x-48)+' '+(y-39)+' 96 78" aria-hidden="true">'+(plumbingArt||fishArt||sprite(0,piece,false,'-catalog'))+'</svg>';
  return h;
 }
-function openCatalog(){
- if(!data[tool]||field.open)return;
- $('field-title').textContent='Choose '+names[tool].toLowerCase();
+function openCatalog(t){
+ if(!data[t]||field.open)return;
+ $('field-title').textContent='Choose '+names[t].toLowerCase();
  $('field-cards').replaceChildren();
- for(const [v,[label,desc]] of Object.entries(data[tool])){
-  const t=tool, card=document.createElement('article'),h=document.createElement('h3'),p=document.createElement('p'),btn=document.createElement('button');
+ for(const [v,[label,desc]] of Object.entries(data[t])){
+  const card=document.createElement('article'),h=document.createElement('h3'),p=document.createElement('p'),btn=document.createElement('button');
   card.className='part-card';h.textContent=label;p.textContent=desc;
   card.append(thumbnail(t,v),h,p,listStats(sim.stats(t,v,habitats[mode])));
   const reason=sim.rules[t][v].unlock;
@@ -396,7 +396,7 @@ function openCatalog(){
    const tip=document.createElement('p');tip.className='unlock';tip.textContent='Unlock: '+sim.milestones[reason]+'.';card.append(tip);
   }
   btn.type='button';btn.disabled=!!locked(t,v);btn.textContent=btn.disabled?'Not unlocked':'Build '+label;
-  btn.onclick=()=>{variant=v;toolUI();field.close();notice('Choose a tile for '+label+'.');drawPlacement();S.querySelector('[tabindex="0"]')?.focus({preventScroll:true});};
+  btn.onclick=()=>{tool=t;variant=v;toolUI();field.close();notice('Choose a tile for '+label+'.');drawPlacement();S.querySelector('[tabindex="0"]')?.focus({preventScroll:true});};
   card.append(btn);$('field-cards').append(card);
  }
  field.showModal();
@@ -404,10 +404,10 @@ function openCatalog(){
 function palette(){for(const [t,name] of Object.entries(names)){
  const b=document.createElement('button');b.type='button';b.dataset.tool=t;b.textContent=name;b.setAttribute('aria-pressed',String(t==='inspect'));
  b.onclick=()=>{
+  if(data[t]&&!document.body.classList.contains('guided')){openCatalog(t);return;}
   const same=tool===t;tool=t;if(!same||!data[t]?.[variant])variant=Object.keys(data[t]||{})[0]||'';
   toolUI();drawPlacement();
   notice(tool==='inspect'?'Pick a tile to look closer.':tool==='erase'?'Select a tile to remove. Undo puts it back.':'Choose a part, then choose its tile.');
-  if(data[t]&&!document.body.classList.contains('guided'))openCatalog();
  };
  $('palette').append(b);
 }}
@@ -496,7 +496,7 @@ function pick(i,keyboard){if(window.sunwellTutorial?.allowPlacement(i,tool)===fa
 S.addEventListener('click',e=>{if(e.target.matches('[data-tile]'))pick(+e.target.dataset.tile,false);});
 S.addEventListener('sunwell-camera-entry',e=>{focus=e.detail;});
 S.addEventListener('keydown',e=>{if(!e.target.matches('[data-tile]'))return;const i=+e.target.dataset.tile;if(e.key==='Enter'||e.key===' '){e.preventDefault();pick(i,true);return;}const j={ArrowLeft:i%W?i-1:i,ArrowRight:i%W<W-1?i+1:i,ArrowUp:i>=W?i-W:i,ArrowDown:i+W<W*H?i+W:i}[e.key];if(j===undefined)return;e.preventDefault();S.querySelector('[tabindex="0"]').setAttribute('tabindex','-1');focus=j;const el=S.querySelector('[data-tile="'+j+'"]');el.setAttribute('tabindex','0');el.focus();});
-$('variant').onclick=openCatalog;
+$('variant').onclick=()=>openCatalog(tool);
 $('undo').onclick=()=>{if(undo.length){({board,farm}=undo.pop());save();refresh();notice('Undid the last change.');}};
 $('grow').onclick=()=>{
  if(mode==='steward'){
