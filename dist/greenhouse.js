@@ -5,6 +5,7 @@ const W=8,H=5,X=164,Y=164,C=84,R=68;
 const names={inspect:'Inspect',tank:'Fish tank',pipe:'Pipe',filter:'Biofilter',bed:'Grow bed',solar:'Solar',battery:'Battery',lamp:'Lamp',erase:'Remove'};
 const data={tank:{goldfish:['Goldfish','Hardy ornamental fish. A forgiving first tank.','#f5a556'],tilapia:['Tilapia','Warm-water fish. In this cool greenhouse, their beds grow a little more slowly.','#dccab0'],trout:['Rainbow trout','Cool-water fish that like strong flow. A compact biofilter helps this demo’s trout loop thrive.','#efa7a4']},pipe:{copper:['Copper finish','Visible warm-colored pipe over a food-safe liner.','#aa603e'],blue:['Recycled blue','Reclaimed plastic with a blue finish.','#486c83'],glass:['Clear return','A transparent inspection section.','#628178']},filter:{clay:['Clay media','A porous medium gives bacteria room to turn fish waste into plant nutrients.','#bf805e'],moving:['Moving bed','An aerated, compact biofilter with floating media.','#77a8a2']},bed:{lettuce:['Lettuce','Quick leafy greens. A forgiving crop for the first loop.','#aed368'],basil:['Basil','A warm-loving herb you can snip and regrow.','#76ac5b'],tomato:['Tomato','A slower crop with high light and nutrient needs.','#ed8473'],flower:['Nasturtium','Edible orange flowers for color around the greenhouse.','#f3a04d']},solar:{silicon:['Salvaged silicon','Sturdy opaque panels. A good all-round source of power.','#435979'],glass:['Solar glass','Lets light into the greenhouse but makes less power.','#6eaaa5'],tandem:['Tandem tile','Speculative high-output tile for a future greenhouse.','#685c8b']},battery:{starter:['Cell rack','Stores daytime surplus for the pump after dark.','#8cbca3'],bank:['Stacked bank','A higher-capacity rack of replaceable cells.','#95baef']},lamp:{amber:['Amber lantern','A soft evening light.','#f7c76d'],jade:['Jade lantern','A cool green glow.','#abe6ab']}};
 const item=(t,v,g=0)=>({t,v,g}); const key=(x,y)=>y*W+x;
+const samePart=(o,t,v)=>!!o&&o.t===t&&o.v===v;
 function starter(){const a=Array(W*H).fill(null);for(const [x,y,t,v,g] of [[1,1,'tank','goldfish'],[2,1,'pipe','copper'],[3,1,'filter','clay'],[4,1,'pipe','copper'],[4,2,'bed','lettuce',.57],[4,3,'pipe','copper'],[3,3,'pipe','copper'],[2,3,'bed','flower',.86],[1,3,'pipe','copper'],[1,2,'pipe','copper'],[6,0,'solar','silicon'],[7,0,'solar','glass'],[6,3,'lamp','amber'],[0,4,'lamp','jade']])a[key(x,y)]=item(t,v,g);return a}
 // The overlook is a separate, read-only composition; it never replaces a player's layout.
 function overlook(){
@@ -68,7 +69,7 @@ function describeAdvance(board,{layout,next,stalled}){
  return 'Next '+advanceHours+' hours: '+(growing===0?'no crops grow':growing===1?'1 bed grows':growing+' beds grow')+
   (stalled?' · circulation off for '+stalled+' of '+advanceHours+' hours':'')+' · '+next.charge+' Wh left in storage.';
 }
-if(typeof module!=='undefined')module.exports={starter,overlook,loops,neighbors,energy,mature,item,key,describeAdvance};
+if(typeof module!=='undefined')module.exports={starter,overlook,loops,neighbors,energy,mature,item,key,describeAdvance,samePart};
 if(typeof document!=='undefined'){
 const $=id=>document.getElementById(id), S=$('scene'), storeKey='sunwell-sandbox-1';
 const forecast=document.createElement('p');
@@ -343,7 +344,7 @@ function drawPlacement(){
   return;
  }
  const existing=board[tile], erase=tool==='erase';
- if(erase&&!existing){if(view.hasChildNodes())view.replaceChildren();return;}
+ if(erase?!existing:samePart(existing,tool,variant)){if(view.hasChildNodes())view.replaceChildren();return;}
  const [x,y]=center(tile);
  const shape='<rect class="placement-pad '+(erase||existing?'replacing':'')+'" x="'+(x-38)+'" y="'+(y-30)+'" width="76" height="60" rx="9"/>';
  let mock='',joins='';
@@ -491,6 +492,7 @@ function refresh(){soundtrack.setHabitat(showcase?'mountain':habitats[mode]);if(
 function pick(i,keyboard){if(watch)return;if(window.sunwellTutorial?.allowPlacement(i,tool)===false)return;setPreview(null);selected=i;focus=i;const o=board[i];
  if(tool==='inspect'){refresh();$('notice').textContent=o?'Inspecting '+data[o.t][o.v][0]+'.':'This space is ready to build.';}
  else if(tool==='erase'&&!o){refresh();$('notice').textContent='Already empty.';}
+ else if(samePart(o,tool,variant)){refresh();notice(data[o.t][o.v][0]+' is already here.');}
  else if(locked(tool,variant)){notice('That part is not unlocked yet.');}
  else{const next=board.slice();next[i]=tool==='erase'?null:item(tool,variant);commit(next,tool==='erase'?'Piece removed.':'Placed '+data[tool][variant][0]+'.');}
  if(keyboard)S.querySelector('[data-tile="'+i+'"]').focus();

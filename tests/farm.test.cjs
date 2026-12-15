@@ -133,3 +133,11 @@ test('six-hour preview counts distinct growing beds and reports the battery at t
  const mature=s.advance(board,g.loops(board),{...farm,hour:18},'mountain',6);
  assert.equal(g.describeAdvance(board,mature),'Next 6 hours: no crops grow · circulation off for 6 of 6 hours · 0 Wh left in storage.');
 });
+
+test('reselecting a built part compares its type and variant, not crop growth',()=>{
+ const lettuce=g.item('bed','lettuce',.8);
+ assert.equal(g.samePart(lettuce,'bed','lettuce'),true);
+ assert.equal(g.samePart(lettuce,'bed','basil'),false);
+ assert.equal(g.samePart(g.item('pipe','glass'),'solar','glass'),false);
+ assert.equal(g.samePart(null,'bed','lettuce'),false);
+});
