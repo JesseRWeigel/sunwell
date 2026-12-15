@@ -7,10 +7,26 @@
   const side = index => index % 8 < 4 ? 'west' : 'east';
   let view = 'all', watching = false;
 
+  // Keep keyboard entry on the visible half after camera, viewport, or board changes.
+  function reconcileEntry() {
+    if (!viewport.matches || watching || view === 'all') return;
+    const current = scene.querySelector('.tile[tabindex="0"]');
+    if (!current || side(+current.dataset.tile) === view) return;
+    const row = Math.floor(+current.dataset.tile / 8);
+    const entering = scene.querySelector('[data-tile="' + (row * 8 + (view === 'west' ? 3 : 4)) + '"]');
+    if (!entering) return;
+    const hadFocus = document.activeElement === current;
+    current.tabIndex = -1;
+    entering.tabIndex = 0;
+    scene.dispatchEvent(new CustomEvent('sunwell-camera-entry', {detail:+entering.dataset.tile}));
+    if (hadFocus) entering.focus({preventScroll:true});
+  }
+
   function sync() {
     const active = viewport.matches && !watching;
     switcher.hidden = !active;
     scene.setAttribute('viewBox', camera[active ? view : 'all']);
+    reconcileEntry();
     for (const button of switcher.querySelectorAll('button')) {
       button.setAttribute('aria-pressed', String(button.dataset.view === view));
     }
@@ -29,19 +45,6 @@
     const button = event.target.closest('button[data-view]');
     if (!button) return;
     choose(button.dataset.view);
-    // A keyboard user entering the scene should start on the visible side.
-    if (view !== 'all') {
-      const current = scene.querySelector('.tile[tabindex="0"]');
-      if (current && side(+current.dataset.tile) !== view) {
-        const row = Math.floor(+current.dataset.tile / 8);
-        const entering = scene.querySelector('[data-tile="' + (row * 8 + (view === 'west' ? 3 : 4)) + '"]');
-        current.tabIndex = -1;
-        if (entering) {
-          entering.tabIndex = 0;
-          scene.dispatchEvent(new CustomEvent('sunwell-camera-entry', {detail:+entering.dataset.tile}));
-        }
-      }
-    }
   });
 
   scene.addEventListener('focusin', event => {
@@ -50,6 +53,7 @@
   viewport.addEventListener('change', sync);
   window.sunwellTerraceView = {
     setWatching(value) { watching = value; sync(); },
+    reconcileEntry,
     followGuide: reveal
   };
   sync();

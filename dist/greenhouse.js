@@ -303,6 +303,7 @@ function svg(){const board=showcase?showcaseBoard:currentBoard();const l=loops(b
  s+='<g class="placement-preview" aria-hidden="true" pointer-events="none"></g>';
  const life=S.querySelector('.terrace-life');
  S.innerHTML=s;
+ window.sunwellTerraceView?.reconcileEntry();
  const fresh=S.querySelector('.terrace-life');if(life&&fresh)fresh.replaceWith(life);
  const beds=board.filter((o,i)=>o?.t==='bed'&&l.wet.has(i)).length;
  $('flow').textContent=!board.some(o=>o?.t==='tank')?'No fish tank yet':!powered?(b?.darkness?'Pump off · battery needed':'Pump off · add solar'):beds?'Pump running · '+beds+(beds===1?' bed supplied':' beds supplied'):'Pump on · close a loop with a filter and bed';
