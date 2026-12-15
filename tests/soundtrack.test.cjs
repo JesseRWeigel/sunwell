@@ -178,3 +178,24 @@ test('switching habitats supersedes a stalled crossfade, ignoring stale settleme
     player.stop();
   }
 });
+test('habitat switches replace a stalled first playback and ignore its stale failure',async t=>{
+  const {media,button,player,notices}=setup(t);
+  let rejectMountain;
+  media[0].onPlay=()=>{
+    if(media[0].src===playlists.mountain[0])return new Promise((_,reject)=>{rejectMountain=reject;});
+    media[0].paused=false;
+    return Promise.resolve();
+  };
+  button.click();
+  assert.equal(media[0].src,playlists.mountain[0]);
+  player.setHabitat('coast');
+  await flush();
+  assert.equal(media[0].src,playlists.coast[0]);
+  rejectMountain(new DOMException('Previous source canceled','AbortError'));
+  await flush();
+  media[0].time(3);
+  assert.equal(media[0].paused,false);
+  assert.equal(media[0].volume,.63);
+  assert.equal(button.attrs['aria-pressed'],'true');
+  assert.deepEqual(notices,[]);
+});
