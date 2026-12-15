@@ -119,6 +119,14 @@ function createSoundtrack({media,button,habitat='mountain',report=()=>{},fadeSec
   if(target===list)return;
   target=list;
   if(enabled){
+   // A pending first play has no audible track to preserve. Replace its source
+   // rather than waiting for the old promise to settle before changing habitats.
+   if(!primed&&active.track?.list!==target){
+    ++generation;
+    const track=pick(null);
+    if(track)playActive(track);else unavailable();
+    return;
+   }
    // A slow play() must not hold the new habitat behind the old request.
    // Clear the transition first so either late promise outcome is ignored.
    if(fade?.start===null&&fade.next.track.list!==target){
