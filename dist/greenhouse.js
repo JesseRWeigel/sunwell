@@ -495,7 +495,20 @@ function pick(i,keyboard){if(watch)return;if(window.sunwellTutorial?.allowPlacem
  else if(samePart(o,tool,variant)){refresh();notice(data[o.t][o.v][0]+' is already here.');}
  else if(locked(tool,variant)){notice('That part is not unlocked yet.');}
  else{const next=board.slice();next[i]=tool==='erase'?null:item(tool,variant);commit(next,tool==='erase'?'Piece removed.':'Placed '+data[tool][variant][0]+'.');}
- if(keyboard)S.querySelector('[data-tile="'+i+'"]').focus();
+ if(!keyboard)return;
+ if(document.body.classList.contains('guided')){
+  // Focusing the previous tile after a redraw can reverse the guide's camera move.
+  const target=S.querySelector('.lesson-tile');
+  if(target){
+   S.querySelector('[tabindex="0"]')?.setAttribute('tabindex','-1');
+   focus=+target.dataset.tile;
+   target.setAttribute('tabindex','0');
+   target.focus({preventScroll:true});
+   return;
+  }
+  if(!$('grow').disabled){$('grow').focus();return;}
+ }
+ S.querySelector('[data-tile="'+i+'"]')?.focus();
 }
 S.addEventListener('click',e=>{if(e.target.matches('[data-tile]'))pick(+e.target.dataset.tile,false);});
 S.addEventListener('sunwell-camera-entry',e=>{focus=e.detail;});
