@@ -203,7 +203,8 @@ if(typeof document !== 'undefined') (() => {
   };
   document.addEventListener('fullscreenchange',syncFullscreen);
   document.addEventListener('keydown',e=>{
-    if(e.key==='Escape' && game.classList.contains('pseudo-fullscreen')){
+    // Let the part or habitat picker close before Escape can exit the expanded view.
+    if(e.key==='Escape' && game.classList.contains('pseudo-fullscreen') && !get('field-dialog').open){
       game.classList.remove('pseudo-fullscreen');
       syncFullscreen();
       fs.focus();
