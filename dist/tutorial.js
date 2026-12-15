@@ -157,11 +157,13 @@ if(typeof document !== 'undefined') (() => {
       } else if(hasFlow(snapshot)) {
         step=steps.length;
         const planted=snapshot.board[17]?.g>0;
+        const handOffFocus=planted && !doneHint && document.activeElement===grow;
         grow.disabled=planted;
         get('palette').querySelectorAll('button').forEach(b=>b.disabled=true);
         if(planted) {
           doneHint=true;
           display('The loop is alive', 'Try a second bed or add a lamp. Or switch to the eye icon and just watch the fish.', 'YOUR GREENHOUSE', 'Build freely');
+          if(handOffFocus) get('lessonNext').focus();
         } else {
           grow.classList.add('lesson-action');
           display('Watch the leaves unfurl','Tap Let it grow. This garden runs at your pace.','FIRST WATER LOOP  6 / 6');
