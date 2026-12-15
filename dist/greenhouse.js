@@ -299,7 +299,8 @@ function svg(){const board=showcase?showcaseBoard:currentBoard();const l=loops(b
  for(let i=0;i<board.length;i++)if(board[i])s+=sprite(i,board[i],powered&&l.wet.has(i));
  const lamps=(b?b.lampsOn:powered)?board.flatMap((o,i)=>o?.t==='lamp'?[[...center(i),o.v]]:[]):[];
  s+=evening(lamps,l.wet,board);
- for(let i=0;i<board.length;i++){const [x,y]=center(i),o=board[i];s+='<rect class="tile '+(i===selected?'sel':'')+'" x="'+(x-C/2+3)+'" y="'+(y-R/2+3)+'" width="'+(C-6)+'" height="'+(R-6)+'" rx="8" tabindex="'+(i===focus?0:-1)+'" data-tile="'+i+'" role="button" aria-label="'+(o?data[o.t][o.v][0]:'Empty tile')+', row '+(Math.floor(i/W)+1)+', column '+(i%W+1)+'"/>'}
+ // Watch is a non-editable view, even if a build tool was active on entry.
+ if(!watch)for(let i=0;i<board.length;i++){const [x,y]=center(i),o=board[i];s+='<rect class="tile '+(i===selected?'sel':'')+'" x="'+(x-C/2+3)+'" y="'+(y-R/2+3)+'" width="'+(C-6)+'" height="'+(R-6)+'" rx="8" tabindex="'+(i===focus?0:-1)+'" data-tile="'+i+'" role="button" aria-label="'+(o?data[o.t][o.v][0]:'Empty tile')+', row '+(Math.floor(i/W)+1)+', column '+(i%W+1)+'"/>'}
  s+='<g class="placement-preview" aria-hidden="true" pointer-events="none"></g>';
  const life=S.querySelector('.terrace-life');
  S.innerHTML=s;
@@ -487,7 +488,7 @@ function detail(){const o=board[selected];const box=$('observe');box.querySelect
  if(o?.t==='bed'){const p=document.createElement('p');p.className='crop';p.textContent=o.g>=1?'Mature and ready to harvest':Math.round(o.g*100)+'% grown';box.append(p);if(o.g>=1){const i=selected;for(const [label,g,msg] of [['Harvest',o.v==='basil'?.45:0,'Harvested.'],['Collect seeds',0,'Seeds collected; fresh starts planted in this bed.']]){const b=document.createElement('button');b.className='crop';b.textContent=label;b.onclick=()=>{const a=board.slice();a[i]={...a[i],g};commit(a,msg,mode==='steward'&&label==='Harvest'?{...farm,achieved:{...farm.achieved,harvest:true}}:farm)};box.append(b);}}}
 }
 function refresh(){soundtrack.setHabitat(showcase?'mountain':habitats[mode]);if(mode==='steward'&&!showcase)light=(farm.hour-6)*Math.PI/12;svg();detail();fieldStatus();$('undo').disabled=!undo.length;window.sunwellTutorial?.render({board,powered:energy(board)>0,wet:loops(board).wet,tool});}
-function pick(i,keyboard){if(window.sunwellTutorial?.allowPlacement(i,tool)===false)return;setPreview(null);selected=i;focus=i;const o=board[i];
+function pick(i,keyboard){if(watch)return;if(window.sunwellTutorial?.allowPlacement(i,tool)===false)return;setPreview(null);selected=i;focus=i;const o=board[i];
  if(tool==='inspect'){refresh();$('notice').textContent=o?'Inspecting '+data[o.t][o.v][0]+'.':'This space is ready to build.';}
  else if(tool==='erase'&&!o){refresh();$('notice').textContent='Already empty.';}
  else if(locked(tool,variant)){notice('That part is not unlocked yet.');}
@@ -514,7 +515,7 @@ function setShowcase(on){
  svg();
 }
 viewToggle.onclick=()=>setShowcase(!showcase);
-$('watch').onclick=()=>{watch=!watch;document.body.classList.toggle('watching',watch);setPreview(null);viewToggle.hidden=!watch;window.sunwellTerraceView?.setWatching(watch);if(!watch&&showcase)setShowcase(false);$('watch').setAttribute('aria-pressed',String(watch));$('watch').setAttribute('aria-label',watch?'Back to building':'Watch greenhouse');$('watch').title=$('watch').getAttribute('aria-label');};
+$('watch').onclick=()=>{watch=!watch;document.body.classList.toggle('watching',watch);setPreview(null);viewToggle.hidden=!watch;window.sunwellTerraceView?.setWatching(watch);if(!watch&&showcase)setShowcase(false);refresh();$('watch').setAttribute('aria-pressed',String(watch));$('watch').setAttribute('aria-label',watch?'Back to building':'Watch greenhouse');$('watch').title=$('watch').getAttribute('aria-label');};
 const motion=$('motion');
 function renderMotion(){
  document.body.classList.toggle('paused',paused);
