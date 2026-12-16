@@ -204,7 +204,7 @@ function pavingDetail(){
 }
 const stoneDetail=pavingDetail();
 const art=(name,x,y,width,height,cls='',rest='')=>'<image class="tile-art '+cls+'" x="'+x+'" y="'+y+'" width="'+width+'" height="'+height+'" href="art/'+name+'.webp" preserveAspectRatio="none" '+rest+'/>';
-function fish(x,y,color,cls){return `<g transform="translate(${x} ${y})"><g class="fish ${cls}">
+function fish(x,y,color,cls,scale=1){return `<g transform="translate(${x} ${y})${scale===1?'':' scale('+scale+')'}"><g class="fish ${cls}">
 <path d="M-6 0q-6-1-9-5q1 4-1 9q6-1 10-4Z" fill="${color}" fill-opacity=".8"/>
 <path d="M-10 .6Q-2-5 3-4q6 0 7 4q-1 4-7 4q-7-.3-13-3.4Z" fill="${color}"/>
 <path d="M-3-1.7q4-1.4 8 .2" stroke="#fff6cb" stroke-width=".9" stroke-linecap="round" fill="none" opacity=".83"/>
@@ -382,7 +382,8 @@ function thumbnail(t,v){
  const h=document.createElement('div');h.className='card-art';
  const piece=item(t,v,1);
  const plumbingArt=t==='pipe'?plumbing(x-23,y,x+23,y,v,false)[0]:'';
- const fishArt=t==='tank'?('<g>'+ellipse(x,y-4,39,22,'#236d6d')+fish(x-15,y-8,data[t][v][2],'')+fish(x+13,y+1,data[t][v][2],'')+'</g>'):'';
+ // Keep the shared swim cycle within the catalog illustration at both extremes.
+ const fishArt=t==='tank'?('<g>'+ellipse(x,y-4,39,22,'#236d6d')+fish(x-10,y-8,data[t][v][2],'a',.65)+fish(x+10,y+1,data[t][v][2],'b',.65)+'</g>'):'';
  h.innerHTML='<svg width="100%" height="100%" viewBox="'+(x-48)+' '+(y-39)+' 96 78" aria-hidden="true">'+(plumbingArt||fishArt||sprite(0,piece,false,'-catalog'))+'</svg>';
  return h;
 }
