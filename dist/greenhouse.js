@@ -533,7 +533,14 @@ S.addEventListener('click',e=>{if(e.target.matches('[data-tile]'))pick(+e.target
 S.addEventListener('sunwell-camera-entry',e=>{focus=e.detail;});
 S.addEventListener('keydown',e=>{if(!e.target.matches('[data-tile]'))return;const i=+e.target.dataset.tile;if(e.key==='Enter'||e.key===' '){e.preventDefault();pick(i,true);return;}const j={ArrowLeft:i%W?i-1:i,ArrowRight:i%W<W-1?i+1:i,ArrowUp:i>=W?i-W:i,ArrowDown:i+W<W*H?i+W:i}[e.key];if(j===undefined)return;e.preventDefault();S.querySelector('[tabindex="0"]').setAttribute('tabindex','-1');focus=j;const el=S.querySelector('[data-tile="'+j+'"]');el.setAttribute('tabindex','0');el.focus();});
 $('variant').onclick=()=>openCatalog(tool);
-$('undo').onclick=()=>{if(undo.length){({board,farm}=undo.pop());save();refresh();notice('Undid the last change.');}};
+$('undo').onclick=()=>{
+ if(!undo.length)return;
+ const returnToBoard=undo.length===1&&document.activeElement===$('undo');
+ ({board,farm}=undo.pop());
+ save();refresh();notice('Undid the last change.');
+ // The final undo disables its button; resume at the visible board entry.
+ if(returnToBoard)S.querySelector('.tile[tabindex="0"]')?.focus({preventScroll:true});
+};
 $('grow').onclick=()=>{
  if(mode==='steward'){
   const next=sim.advance(board,loops(board),farm,habitats.steward,advanceHours);
