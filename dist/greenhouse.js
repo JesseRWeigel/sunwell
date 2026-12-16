@@ -486,7 +486,26 @@ function detail(){const o=board[selected];const box=$('observe');box.querySelect
   info.push(...sim.loopConditions(link,budget.pumpOn));
   if(link)info.push('Loop: '+link.load+' waste / '+link.room+' capacity; '+link.feed+' nutrients delivered / '+link.need+' needed');
  }box.append(listStats(info,'inspect-stats'));}
- if(o?.t==='bed'){const p=document.createElement('p');p.className='crop';p.textContent=o.g>=1?'Mature and ready to harvest':Math.round(o.g*100)+'% grown';box.append(p);if(o.g>=1){const i=selected;for(const [label,g,msg] of [['Harvest',o.v==='basil'?.45:0,'Harvested.'],['Collect seeds',0,'Seeds collected; fresh starts planted in this bed.']]){const b=document.createElement('button');b.className='crop';b.textContent=label;b.onclick=()=>{const a=board.slice();a[i]={...a[i],g};commit(a,msg,mode==='steward'&&label==='Harvest'?{...farm,achieved:{...farm.achieved,harvest:true}}:farm)};box.append(b);}}}
+ if(o?.t==='bed'){
+  const p=document.createElement('p');p.className='crop';p.textContent=o.g>=1?'Mature and ready to harvest':Math.round(o.g*100)+'% grown';box.append(p);
+  if(o.g>=1){
+   const i=selected;
+   for(const [label,g,msg] of [['Harvest',o.v==='basil'?.45:0,'Harvested.'],['Collect seeds',0,'Seeds collected; fresh starts planted in this bed.']]){
+    const b=document.createElement('button');b.className='crop';b.textContent=label;
+    b.onclick=()=>{
+     const restoreFocus=document.activeElement===b;
+     const a=board.slice();a[i]={...a[i],g};
+     commit(a,msg,mode==='steward'&&label==='Harvest'?{...farm,achieved:{...farm.achieved,harvest:true}}:farm);
+     const tile=restoreFocus&&S.querySelector('[data-tile="'+i+'"]');
+     if(tile){
+      S.querySelector('[tabindex="0"]')?.setAttribute('tabindex','-1');
+      focus=i;tile.setAttribute('tabindex','0');tile.focus({preventScroll:true});
+     }
+    };
+    box.append(b);
+   }
+  }
+ }
 }
 function refresh(){soundtrack.setHabitat(showcase?'mountain':habitats[mode]);if(mode==='steward'&&!showcase)light=(farm.hour-6)*Math.PI/12;svg();detail();fieldStatus();$('undo').disabled=!undo.length;window.sunwellTutorial?.render({board,powered:energy(board)>0,wet:loops(board).wet,tool});}
 function pick(i,keyboard){if(watch)return;if(window.sunwellTutorial?.allowPlacement(i,tool)===false)return;setPreview(null);selected=i;focus=i;const o=board[i];
