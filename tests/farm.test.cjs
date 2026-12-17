@@ -141,3 +141,8 @@ test('reselecting a built part compares its type and variant, not crop growth',(
  assert.equal(g.samePart(g.item('pipe','glass'),'solar','glass'),false);
  assert.equal(g.samePart(null,'bed','lettuce'),false);
 });
+test('crop status reports maturity only when harvest is available',()=>{
+ assert.equal(g.cropStatus(.57),'57% grown');
+ assert.equal(g.cropStatus(.997),'99% grown');
+ assert.equal(g.cropStatus(1),'Mature and ready to harvest');
+});
