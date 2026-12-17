@@ -217,7 +217,7 @@ function sprite(i,o,wet,idSuffix=""){const [x,y]=center(i),color=data[o.t][o.v][
   s=shadow(33,15,19)+art('tank',x-38,y-33,76,60)+`<clipPath id="water-${i}${idSuffix}"><ellipse cx="${mx}" cy="${my}" rx="28.2" ry="17.1"/></clipPath><g clip-path="url(#water-${i}${idSuffix})" class="tank-surface">`
   +ellipse(mx,my,29,18,'url(#water-glass)')
   +`<path d="M${mx-30} ${my+3}q9-19 19-19h9q-15 12-23 23zm18 10q17-18 27-27h4q-18 16-24 26z" fill="#e7ffe9" opacity=".21" class="tank-skylight"/>`
-  +ellipse(mx-4,my-3,20,7.2,'none','class="ripples" stroke="#d2fce9" stroke-width=".85"')+fish(mx-10,my+3,color,'a')+fish(mx+10,my-7,color,'b')+fish(mx+3,my+7,color,'c')+ellipse(mx+8,my-6,16,4,'none','class="ripples surface-glint" stroke="#d1ffe0" stroke-width=".42"')
+  +ellipse(mx-4,my-3,20,7.2,'none','class="ripples" stroke="#d2fce9" stroke-width=".85"')+fish(mx-8,my,color,'a',.86)+fish(mx+7,my-3,color,'b',.86)+fish(mx+2,my+4,color,'c',.86)+ellipse(mx+8,my-6,16,4,'none','class="ripples surface-glint" stroke="#d1ffe0" stroke-width=".42"')
   +(wet?`<g class="tank-return"><ellipse cx="${mx+16}" cy="${my-3}" rx="7" ry="4"/><ellipse cx="${mx+16}" cy="${my-3}" rx="7" ry="4" class="second"/></g>`:'')+'</g>';
  }
  if(o.t==='filter')s=shadow(26,13,15)+art('filter',x-28,y-32,56,59,o.v==='moving'?'moving-filter':'');
