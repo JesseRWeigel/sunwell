@@ -91,6 +91,12 @@ function overnightOutlook(board,water,state,habitat){
  }
  return {current,hours,powered,dawnCharge:projection.charge};
 }
+// Distinguish absent storage from storage that needs to recharge.
+function nightPumpWarning(b){
+ if(!b.capacity)return {label:'battery needed',hint:'Nighttime: add a battery to store daytime solar power.'};
+ if(!b.charge)return {label:'battery empty',hint:'Nighttime: the battery is empty. Advance time into daylight to recharge.'};
+ return {label:'low battery charge',hint:'Nighttime: the remaining charge cannot run the pump for an hour. Recharge in daylight or reduce the load.'};
+}
 // Describe an inspected tile's conditions separately from the raw game units.
 function loopConditions(link,pumpOn){
  if(!link)return ['No filtered return loop. Connect the tank, pipe, filter and bed in a square.'];
@@ -111,7 +117,7 @@ function stats(t,v,habitat='mountain'){
  if(t==='lamp')return [a.watts+' W at night','Pump gets power first'];
  return ['0 W draw','Same flow as the other finishes'];
 }
-const api={rules,habitats,milestones,fresh,atNight,budget,advance,overnightOutlook,stats,loopConditions};
+const api={rules,habitats,milestones,fresh,atNight,budget,advance,overnightOutlook,stats,loopConditions,nightPumpWarning};
 if(typeof module!=='undefined')module.exports=api;
 else root.sunwellSystems=api;
 })(globalThis);

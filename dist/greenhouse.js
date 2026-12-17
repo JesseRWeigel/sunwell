@@ -309,7 +309,7 @@ function svg(){const board=showcase?showcaseBoard:currentBoard();const l=loops(b
  window.sunwellTerraceView?.reconcileEntry();
  const fresh=S.querySelector('.terrace-life');if(life&&fresh)fresh.replaceWith(life);
  const beds=board.filter((o,i)=>o?.t==='bed'&&l.wet.has(i)).length;
- $('flow').textContent=!board.some(o=>o?.t==='tank')?'No fish tank yet':!powered?(b?.darkness?'Pump off · battery needed':'Pump off · add solar'):beds?'Pump running · '+beds+(beds===1?' bed supplied':' beds supplied'):'Pump on · close a loop with a filter and bed';
+ $('flow').textContent=!board.some(o=>o?.t==='tank')?'No fish tank yet':!powered?(b?.darkness?'Pump off · '+sim.nightPumpWarning(b).label:'Pump off · add solar'):beds?'Pump running · '+beds+(beds===1?' bed supplied':' beds supplied'):'Pump on · close a loop with a filter and bed';
  tint();
 }
 function tint(){
@@ -453,7 +453,7 @@ function fieldStatus(){
  $('farm-meter').max=b.capacity||1;$('farm-meter').value=b.charge;$('farm-meter').hidden=!b.capacity;
  $('farm-water').textContent=b.waste+' waste / '+b.filter+' filtered capacity · '+b.nutrients+' nutrients / '+b.crops+' needed';
  $('farm-hint').textContent=!b.pump?'Start with a tank, pipe, clay filter and a lettuce bed in a square. Add a solar panel anywhere.':
- !b.pumpOn?(b.darkness?'Nighttime: the pump needs stored battery power. No fish are lost.':'Add solar or reduce the load to restart the pump.'):
+ !b.pumpOn?(b.darkness?sim.nightPumpWarning(b).hint+' No fish are lost.':'Add solar or reduce the load to restart the pump.'):
  !water.wet.size?'Complete the return path: tank, pipe, filter and bed must form a closed loop.':
  localFault?.load>localFault?.room?'One loop has more fish waste than its filters can process. Add a filter to that loop or switch fish.':
  localFault?'One loop is short on nutrients. Use fewer beds or choose fish and filters that supply more.':
