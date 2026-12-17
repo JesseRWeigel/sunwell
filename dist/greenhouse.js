@@ -64,12 +64,13 @@ function loops(a){const wet=new Set(), growth=new Map(), links=new Map();
 function energy(a){return a.reduce((n,o)=>n+(o?.t==='solar'?{silicon:2,glass:1,tandem:3}[o.v]:0),0);}
 function mature(a){const water=loops(a);return a.map((o,i)=>o?.t==='bed'&&o.g<1&&water.growth.has(i)&&energy(a)>0?{...o,g:Math.min(1,o.g+({lettuce:.3,basil:.23,tomato:.16,flower:.21}[o.v])*water.growth.get(i)*Math.min(1,energy(a)/2))}:o);}
 const advanceHours=6;
+const cropStatus=g=>g>=1?'Mature and ready to harvest':Math.min(99,Math.round(g*100))+'% grown';
 function describeAdvance(board,{layout,next,stalled}){
  const growing=layout.filter((o,i)=>o?.t==='bed'&&o.g>board[i].g).length;
  return 'Next '+advanceHours+' hours: '+(growing===0?'no crops grow':growing===1?'1 bed grows':growing+' beds grow')+
   (stalled?' · circulation off for '+stalled+' of '+advanceHours+' hours':'')+' · '+next.charge+' Wh left in storage.';
 }
-if(typeof module!=='undefined')module.exports={starter,overlook,loops,neighbors,energy,mature,item,key,describeAdvance,samePart};
+if(typeof module!=='undefined')module.exports={starter,overlook,loops,neighbors,energy,mature,item,key,describeAdvance,samePart,cropStatus};
 if(typeof document!=='undefined'){
 const $=id=>document.getElementById(id), S=$('scene'), storeKey='sunwell-sandbox-1';
 const forecast=document.createElement('p');
@@ -488,7 +489,7 @@ function detail(){const o=board[selected];const box=$('observe');box.querySelect
   if(link)info.push('Loop: '+link.load+' waste / '+link.room+' capacity; '+link.feed+' nutrients delivered / '+link.need+' needed');
  }box.append(listStats(info,'inspect-stats'));}
  if(o?.t==='bed'){
-  const p=document.createElement('p');p.className='crop';p.textContent=o.g>=1?'Mature and ready to harvest':Math.round(o.g*100)+'% grown';box.append(p);
+  const p=document.createElement('p');p.className='crop';p.textContent=cropStatus(o.g);box.append(p);
   if(o.g>=1){
    const i=selected;
    for(const [label,g,msg] of [['Harvest',o.v==='basil'?.45:0,'Harvested.'],['Collect seeds',0,'Seeds collected; fresh starts planted in this bed.']]){
