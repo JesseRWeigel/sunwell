@@ -146,3 +146,12 @@ test('crop status reports maturity only when harvest is available',()=>{
  assert.equal(g.cropStatus(.997),'99% grown');
  assert.equal(g.cropStatus(1),'Mature and ready to harvest');
 });
+
+test('nighttime power guidance distinguishes missing, empty and low batteries',()=>{
+ const state={...s.fresh(),hour:1};
+ for(const [battery,charge,label] of [[false,0,'battery needed'],[true,0,'battery empty'],[true,10,'low battery charge']]){
+  const board=make({battery}),b=s.budget(board,g.loops(board),{...state,charge});
+  assert.equal(b.pumpOn,false);
+  assert.equal(s.nightPumpWarning(b).label,label);
+ }
+});
