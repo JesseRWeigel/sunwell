@@ -17,6 +17,15 @@
 @media(prefers-reduced-motion:reduce){.breeze-crop{animation:none}.cast-shadow{transform:none}}
 .terrace-life-hidden .fish,.terrace-life-hidden .running,.terrace-life-hidden .ripples{animation-play-state:paused}
 
+/* The tank ellipse is shallower than the catalog art. Keep entire silhouettes in the water. */
+.tank-surface .fish{animation-name:tank-swim}
+@keyframes tank-swim{
+ 0%{transform:translate(-3px,-1.5px) rotate(-12deg)}
+ 55%{transform:translate(0,1.5px) rotate(10deg)}
+ 100%{transform:translate(4px,-1px) rotate(-12deg)}
+}
+@media(prefers-reduced-motion:reduce){.tank-surface .fish{animation:none}}
+
 /* Grounded fittings and water optics, independent of placement controls. */
 #scene .tank-return ellipse{fill:none;stroke:#d9ffea;stroke-width:.76;transform-box:fill-box;transform-origin:center;animation:sunwell-return 3.2s ease-out infinite}
 #scene .tank-return .second{animation-delay:-1.6s}
