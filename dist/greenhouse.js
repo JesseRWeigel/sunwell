@@ -60,7 +60,7 @@ function loops(a){const wet=new Set(), growth=new Map(), links=new Map();
   for(const j of group)for(const k of links.get(j))if(!visited.has(k)){visited.add(k);group.push(k);}
   groups.push(group);
  }
- return {wet,growth,groups};}
+ return {wet,growth,groups,links};}
 function energy(a){return a.reduce((n,o)=>n+(o?.t==='solar'?{silicon:2,glass:1,tandem:3}[o.v]:0),0);}
 function mature(a){const water=loops(a);return a.map((o,i)=>o?.t==='bed'&&o.g<1&&water.growth.has(i)&&energy(a)>0?{...o,g:Math.min(1,o.g+({lettuce:.3,basil:.23,tomato:.16,flower:.21}[o.v])*water.growth.get(i)*Math.min(1,energy(a)/2))}:o);}
 const advanceHours=6;
@@ -305,7 +305,7 @@ function svg(){const board=showcase?showcaseBoard:currentBoard();const l=loops(b
   const o=board[i];if(!watery(o))continue;
   const [x,y]=center(i), ns=neighbors(i).filter(j=>watery(board[j]));
   const mat=o.t==='pipe'?o.v:'copper', wet=powered&&l.wet.has(i);
-  for(const j of ns){const [a,b]=center(j),[body,current]=plumbing(x,y,(x+a)/2,(y+b)/2,mat,wet&&l.wet.has(j));
+  for(const j of ns){const [a,b]=center(j),[body,current]=plumbing(x,y,(x+a)/2,(y+b)/2,mat,powered&&l.links.get(i)?.has(j));
    pipes+=body;flow+=current;
   }
   if(o.t==='pipe'){
