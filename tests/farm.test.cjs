@@ -155,3 +155,17 @@ test('nighttime power guidance distinguishes missing, empty and low batteries',(
   assert.equal(s.nightPumpWarning(b).label,label);
  }
 });
+
+test('adjacent wet tiles do not imply a flowing connection',()=>{
+ const a=Array(40).fill(null);
+ for(const [i,t,v] of [[0,'pipe','copper'],[1,'tank','goldfish'],[2,'tank','trout'],[3,'pipe','blue'],[8,'filter','clay'],[9,'bed','lettuce'],[10,'bed','basil'],[11,'filter','moving']])a[i]=g.item(t,v);
+ const {wet,links,groups}=g.loops(a);
+ assert.equal(groups.length,2);
+ assert.deepEqual([...wet].sort((a,b)=>a-b),[0,1,2,3,8,9,10,11]);
+ assert.equal(links.get(1).has(2),false);
+ assert.equal(links.get(9).has(10),false);
+ for(const [i,j] of [[0,1],[0,8],[1,9],[8,9],[2,3],[2,10],[3,11],[10,11]]){
+  assert.equal(links.get(i).has(j),true);
+  assert.equal(links.get(j).has(i),true);
+ }
+});
