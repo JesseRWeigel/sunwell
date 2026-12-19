@@ -609,7 +609,7 @@ setInterval(()=>{const now=performance.now(),dt=Math.min(1000,now-last);last=now
 },240);
 palette();toolUI();
 window.sunwellTutorial?.initialize({
- hasSave,isCreative:()=>mode==='creative',
+ hasSave,isValidLayout:valid,isCreative:()=>mode==='creative',
  reset(snapshot,{requireSave=false}={}){
   if(mode!=='creative'||(requireSave&&!valid(snapshot)))return false;
   const next=valid(snapshot)?snapshot.slice():Array(W*H).fill(null);

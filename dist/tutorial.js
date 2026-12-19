@@ -111,7 +111,7 @@ if(typeof document !== 'undefined') (() => {
       api=bridge;
       setupIcons();
       const old = read();
-      if(Array.isArray(old?.previous)&&old.previous.length===40) previous=old.previous;
+      if(api.isValidLayout(old?.previous)) previous=old.previous;
       updateHelp();
       if(!api.hasSave) begin(false);
       else if(api.isCreative?.()&&old?.active) active=true;

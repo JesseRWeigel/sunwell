@@ -20,7 +20,7 @@ function workshop(mode='creative', prior=null, hasSave=true){
   window:{},localStorage:{getItem:()=>saved,setItem:(_,value)=>{const record=JSON.parse(value);if(failWrites===true||(typeof failWrites==='function'&&failWrites(record)))throw new Error('QuotaExceededError');events.push(['guide',record]);saved=value}},
  });
  const guide=window.sunwellTutorial;
- guide.initialize({hasSave,isCreative:()=>mode==='creative',reset:(snapshot,options)=>{events.push(['reset',options]);if(failReset)return false;resets.push({mode,snapshot});return true},choose(){}});
+ guide.initialize({hasSave,isValidLayout:a=>Array.isArray(a)&&a.length===40&&a.every(o=>o===null||['tank','pipe','filter','bed','solar','battery','lamp'].includes(o.t)),isCreative:()=>mode==='creative',reset:(snapshot,options)=>{events.push(['reset',options]);if(failReset)return false;resets.push({mode,snapshot});return true},choose(){}});
  const render=()=>guide.render({board:Array(40).fill(null),powered:false,wet:new Set(),tool:'inspect'});
  render();
  return {node,guide,events,failReset(value){failReset=value},active:()=>active,classes,resets,render,saved:()=>saved,failWrites(value){failWrites=value},setMode(value){mode=value}};
@@ -162,4 +162,19 @@ test('failed backup cleanup after restoration leaves an inactive guide on reload
  assert.deepEqual(reload.resets,[]);
  assert.equal(reload.classes.has('guided'),false);
  assert.equal(reload.node('tutorial').hidden,true);
+});
+
+test('an invalid recovery record does not trap the guide or touch the saved greenhouse',()=>{
+ const previous=Array(40).fill(null);previous[5]={t:'unknown',v:'invalid',g:0};
+ const prior={active:false,previous};
+ const w=workshop('creative',prior);
+ w.node('help').onclick();
+ assert.equal(w.node('lessonTitle').textContent,'Try a guided build?');
+ w.node('lessonSkip').onclick();
+ assert.deepEqual(w.events,[]);
+ assert.equal(w.saved(),JSON.stringify(prior));
+ w.node('help').onclick();
+ w.node('lessonNext').onclick();
+ assert.equal(w.resets.length,1);
+ assert.deepEqual(JSON.parse(w.saved()),{active:true,previous:Array(40).fill(null)});
 });
