@@ -112,12 +112,28 @@ if(typeof document !== 'undefined') (() => {
         confirming=true;
         if(previous) display('Return to your earlier greenhouse?', 'This guided build will be replaced by the greenhouse you saved before starting.', 'FIELD GUIDE', 'Return to earlier greenhouse', 'Stay here');
         else display('Try a guided build?', 'Start with a bare floor. You can return to this greenhouse from the guide button afterward.', 'FIELD GUIDE', 'Start guide', 'Stay here');
+        // The confirmation precedes Help in tab order. Keep the decision reachable.
+        get('lessonSkip').focus();
       };
       get('lessonNext').onclick=() => {
         if(!api.isCreative?.()) return;
         if(confirming) {
-          if(previous) {restore();updateHelp();}
-          else {begin(true);updateHelp();}
+          if(previous) {
+            restore();
+            updateHelp();
+            get('help').focus();
+          } else {
+            begin(true);
+            updateHelp();
+            const scene=get('scene');
+            const target=scene.querySelector('.lesson-tile');
+            if(target) {
+              scene.querySelector('[tabindex="0"]')?.setAttribute('tabindex','-1');
+              target.setAttribute('tabindex','0');
+              scene.dispatchEvent(new CustomEvent('sunwell-camera-entry',{detail:+target.dataset.tile}));
+              target.focus();
+            } else get('lessonSkip').focus();
+          }
         }
         else if(doneHint) {finish();get('palette').querySelector('[data-tool="inspect"]')?.focus();}
       };

@@ -73,3 +73,14 @@ test('growth hands guide focus to Build freely only when growth held focus',()=>
   assert.equal(w.active(),w.node('lessonSkip'));
  }
 });
+
+test('guide confirmation focuses the safe choice, and returning focuses Help again',()=>{
+ const prior={active:false,previous:Array(40).fill(null)};
+ const w=workshop('creative',prior);
+ w.node('help').focus();
+ w.node('help').onclick();
+ assert.equal(w.active(),w.node('lessonSkip'));
+ w.node('lessonNext').onclick();
+ assert.equal(w.resets.length,1);
+ assert.equal(w.active(),w.node('help'));
+});
