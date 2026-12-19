@@ -15,7 +15,7 @@ function run(src) {
   const setPreview=()=>{},toolUI=()=>{},refresh=()=>{};
   ${section}
   ${switcher}
-  return {edit(o,d){board=[o];farm={...farm,day:d};save();},setMode,snapshot:()=>({board,farm}),warning:()=>typeof saveWarning==='undefined'?null:!saveWarning.hidden,retry:()=>typeof retrySave!=='undefined'&&retrySave.onclick()};
+  return {edit(o,d){board=[o];farm={...farm,day:d};save();},setMode,snapshot:()=>({board,farm}),requiredLayout:a=>write(storeKey,a,false),warning:()=>typeof saveWarning==='undefined'?null:!saveWarning.hidden,retry:()=>typeof retrySave!=='undefined'&&retrySave.onclick()};
  `)(doc,localStorage,{});
  const a={t:'tank',v:'goldfish',g:0}, b={t:'bed',v:'lettuce',g:.5};
  function eq(x,y){if(JSON.stringify(x)!==JSON.stringify(y))throw Error(JSON.stringify([x,y]));}
@@ -23,6 +23,9 @@ function run(src) {
  failing=true;state.edit(b,1);state.setMode('steward');eq(state.snapshot().board,[null]);state.edit(a,4);state.setMode('creative');eq(state.snapshot().board,[b]);state.setMode('steward');eq(state.snapshot().board,[a]);eq(state.snapshot().farm.day,4);eq(state.warning(),true);
  state.retry();eq(state.warning(),true);failing=false;state.retry();eq(state.warning(),false);
  eq(JSON.parse(disk.get('sunwell-sandbox-1')),[b]);eq(JSON.parse(disk.get('sunwell-workshop-1-farm')).farm.day,4);
+ failing=true;eq(state.requiredLayout([a]),false);eq(state.warning(),false);
+ failing=false;state.retry();eq(JSON.parse(disk.get('sunwell-sandbox-1')),[b]);
+ eq(state.requiredLayout([a]),true);eq(JSON.parse(disk.get('sunwell-sandbox-1')),[a]);
  return 'all assertions passed';
 }
 

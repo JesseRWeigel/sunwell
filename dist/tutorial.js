@@ -26,7 +26,11 @@ if(typeof document !== 'undefined') (() => {
   let api, last, step = -1, active = false, confirming = false, doneHint = false, previous = null, chosen = null;
 
   function read() { try { return JSON.parse(localStorage.getItem(guideKey)); } catch { return null; } }
-  function remember() { try { localStorage.setItem(guideKey,JSON.stringify({active,previous})); } catch {} }
+  function remember(nextActive=active, nextPrevious=previous) {
+    try { localStorage.setItem(guideKey,JSON.stringify({active:nextActive,previous:nextPrevious})); }
+    catch { return false; }
+    return true;
+  }
   function setupIcons() {
     get('palette').querySelectorAll('button').forEach(b => {
       const tool = b.dataset.tool, name = b.textContent;
@@ -73,23 +77,28 @@ if(typeof document !== 'undefined') (() => {
     remember();
   }
   function begin(keep) {
-    if(!api.isCreative?.()) return;
+    if(!api.isCreative?.()) return false;
+    const backup=keep?last?.board?.map(o=>o?{...o}:null):previous;
+    // Store the recovery copy before replacing the working layout.
+    if(keep&&(!backup||!remember(true,backup))) return false;
+    previous=backup;
     active=true;
     confirming=false;
     doneHint=false;
     step=-1;
     chosen=null;
-    if(keep) previous=last?.board?.map(o=>o?{...o}:null)||null;
-    remember();
+    if(!keep) remember();
     api.reset();
+    return true;
   }
   function restore() {
-    if(!api.isCreative?.()) return;
-    const a=previous;
+    if(!api.isCreative?.()||!previous) return false;
+    // Leave an inactive recovery copy on disk until the old layout is durable.
+    if(!remember(false,previous)||!api.reset(previous,{requireSave:true})) return false;
     previous=null;
     finish();
-    if(a) api.reset(a);
     status.textContent='Back in your earlier greenhouse.';
+    return true;
   }
   function updateHelp() {
     const h = get('help');
@@ -119,11 +128,19 @@ if(typeof document !== 'undefined') (() => {
         if(!api.isCreative?.()) return;
         if(confirming) {
           if(previous) {
-            restore();
+            if(!restore()) {
+              display('Could not restore your greenhouse', 'This greenhouse is unchanged and your earlier recovery copy is still available. Retry when browser storage is available, or stay here.', 'FIELD GUIDE', 'Retry returning to earlier greenhouse', 'Stay here');
+              get('lessonSkip').focus();
+              return;
+            }
             updateHelp();
             get('help').focus();
           } else {
-            begin(true);
+            if(!begin(true)) {
+              display('Could not save a recovery copy', 'Your greenhouse is unchanged. Retry when browser storage is available, or stay here.', 'FIELD GUIDE', 'Retry starting guide', 'Stay here');
+              get('lessonSkip').focus();
+              return;
+            }
             updateHelp();
             const scene=get('scene');
             const target=scene.querySelector('.lesson-tile');
