@@ -169,3 +169,33 @@ test('adjacent wet tiles do not imply a flowing connection',()=>{
   assert.equal(links.get(j).has(i),true);
  }
 });
+
+test('Steward reports a disconnected fish tank even when the first loop works',()=>{
+ const fs=require('node:fs'), vm=require('node:vm');
+ const source=fs.readFileSync(require.resolve('../dist/greenhouse.js'),'utf8');
+ const fn=source.slice(source.indexOf('function fieldStatus(){'),source.indexOf('function setMode(next)'));
+ const board=make(), nodes=new Map();
+ const $=id=>{
+  if(!nodes.has(id))nodes.set(id,{id,setAttribute(){},removeAttribute(){}});
+  return nodes.get(id);
+ };
+ const render=()=>{
+  vm.runInNewContext(fn+'\nfieldStatus()',{
+   $, mode:'steward', board, farm:s.fresh(), advanceHours:6, habitats:{steward:'mountain'},
+   sim:s, loops:g.loops, describeAdvance:g.describeAdvance, forecast:$('farm-forecast'),
+   document:{body:{classList:{contains:()=>false}},querySelector:()=>$('over')}
+  });
+  return $('farm-hint').textContent;
+ };
+ assert.match(render(),/loop is balanced/);
+ board[30]=g.item('tank','goldfish');
+ assert.match(render(),/Some fish tanks are not connected/);
+ board[38]=g.item('bed','lettuce');
+ assert.match(render(),/Some tanks and beds are not connected/);
+ board[30]=null;
+ assert.match(render(),/Some beds are not connected/);
+ board[30]=g.item('tank','goldfish');
+ board[31]=g.item('pipe','copper');
+ board[39]=g.item('filter','clay');
+ assert.match(render(),/loop is balanced/);
+});

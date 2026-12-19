@@ -464,6 +464,8 @@ function fieldStatus(){
    outlook.powered+' of '+outlook.hours+' hours of circulation · '+outlook.dawnCharge+' Wh left at dawn.'+
    (outlook.powered<outlook.hours?' Try adding daytime charging or storage, or reducing the load.':'');
  const localFault=[...b.tileStats.values()].find(o=>o.load>o.room||o.need>o.feed);
+ const dryTank=board.some((o,i)=>o?.t==='tank'&&!water.wet.has(i));
+ const dryBed=board.some((o,i)=>o?.t==='bed'&&!water.wet.has(i));
  const fmt=(n)=>String(Math.round(n));
  $('farm-clock').textContent='Day '+farm.day+' · '+String(farm.hour).padStart(2,'0')+':00';
  $('farm-power').textContent=b.solar+' / '+(b.pump+b.lamps)+' W';
@@ -475,7 +477,7 @@ function fieldStatus(){
  !water.wet.size?'Complete the return path: tank, pipe, filter and bed must form a closed loop.':
  localFault?.load>localFault?.room?'One loop has more fish waste than its filters can process. Add a filter to that loop or switch fish.':
  localFault?'One loop is short on nutrients. Use fewer beds or choose fish and filters that supply more.':
- board.some((o,i)=>o?.t==='bed'&&!water.wet.has(i))?'Some beds are not connected to a filtered return loop.':
+ dryTank||dryBed?'Some '+(dryTank?(dryBed?'tanks and beds':'fish tanks'):'beds')+' are not connected to a filtered return loop.':
  'The loop is balanced. Advance time to grow crops and charge batteries during daylight.';
  const goals=Object.keys(sim.milestones),next=goals.find(k=>!farm.achieved[k]);
  $('farm-goal').textContent=(goals.filter(k=>farm.achieved[k]).length)+' / 3 milestones · '+(next?sim.milestones[next]:'All parts unlocked');
