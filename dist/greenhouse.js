@@ -92,10 +92,11 @@ function showSaveStatus(){
  if(saveStatus.textContent!==message)saveStatus.textContent=message;
 }
 const read=k=>{if(pendingSaves.has(k))return pendingSaves.get(k);try{return JSON.parse(localStorage.getItem(k));}catch{return null;}};
-const write=(k,v)=>{
+const write=(k,v,keepPending=true)=>{
  try{localStorage.setItem(k,JSON.stringify(v));pendingSaves.delete(k);}
- catch{pendingSaves.set(k,v);}
+ catch{if(keepPending)pendingSaves.set(k,v);showSaveStatus();return false;}
  showSaveStatus();
+ return true;
 };
 retrySave.onclick=()=>{for(const [k,v] of Array.from(pendingSaves))write(k,v);};
 const settingsKey='sunwell-workshop-1', savedSettings=read(settingsKey);
@@ -606,6 +607,20 @@ setInterval(()=>{const now=performance.now(),dt=Math.min(1000,now-last);last=now
  if(paused||document.hidden||reduced.matches||(mode==='steward'&&!showcase))return;
  light+=dt/29000;tint();
 },240);
-palette();toolUI();window.sunwellTutorial?.initialize({hasSave,isCreative:()=>mode==='creative',reset(snapshot){if(mode!=='creative')return;board=Array.isArray(snapshot)&&snapshot.length===W*H&&snapshot.every(o=>!o||(data[o.t]?.[o.v]&&Number.isFinite(o.g)))?snapshot.slice():Array(W*H).fill(null);undo=[];selected=-1;focus=0;save();refresh()},choose(t){$('palette').querySelector('[data-tool="'+t+'"]')?.click()}});refresh();
+palette();toolUI();
+window.sunwellTutorial?.initialize({
+ hasSave,isCreative:()=>mode==='creative',
+ reset(snapshot,{requireSave=false}={}){
+  if(mode!=='creative'||(requireSave&&!valid(snapshot)))return false;
+  const next=valid(snapshot)?snapshot.slice():Array(W*H).fill(null);
+  if(requireSave&&!write(storeKey,next,false))return false;
+  board=next;undo=[];selected=-1;focus=0;
+  if(!requireSave)save();
+  refresh();
+  return true;
+ },
+ choose(t){$('palette').querySelector('[data-tool="'+t+'"]')?.click()}
+});
+refresh();
 }
 })();
