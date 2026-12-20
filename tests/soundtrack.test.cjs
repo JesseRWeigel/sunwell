@@ -199,3 +199,52 @@ test('habitat switches replace a stalled first playback and ignore its stale fai
   assert.equal(button.attrs['aria-pressed'],'true');
   assert.deepEqual(notices,[]);
 });
+
+test('a stalled track is skipped after the startup deadline and retried on a later circuit', async t=>{
+  t.mock.timers.enable({apis:['setInterval','Date']});
+  const {media,button,notices}=setup(t);
+  const [outgoing,next]=media;
+  let settleStale;
+  next.onPlay=()=>{
+    if(next.src===playlists.mountain[1])return new Promise(resolve=>{settleStale=resolve;});
+    next.paused=false;return Promise.resolve();
+  };
+  button.click();await flush();
+  outgoing.time(27);
+  assert.equal(next.attempts,1);
+  outgoing.ended=true;outgoing.paused=true;outgoing.time(30);
+  t.mock.timers.tick(5999);
+  assert.equal(next.attempts,1);
+  t.mock.timers.tick(1);await flush();
+  assert.equal(next.src,playlists.mountain[2]);
+  assert.equal(next.attempts,2);
+  settleStale();await flush();
+  next.time(3);
+  assert.equal(next.paused,false);
+  assert.equal(next.volume,.63);
+  assert.equal(button.attrs['aria-pressed'],'true');
+  next.time(27);await flush();outgoing.time(3);
+  outgoing.time(27);await flush();next.time(3);
+  next.time(27);await flush();
+  assert.equal(outgoing.src,playlists.mountain[1]);
+  assert.equal(outgoing.paused,false);
+  assert.deepEqual(notices,[]);
+  button.click();
+  assert.ok(media.every(el=>el.paused&&el.volume===0));
+});
+
+test('all subsequent tracks stalling mutes cleanly without retrying the ended track',async t=>{
+  t.mock.timers.enable({apis:['setInterval','Date']});
+  const {media,button,notices}=setup(t);
+  const [outgoing,next]=media,attempted=[];
+  next.onPlay=()=>{attempted.push(next.src);return new Promise(()=>{});};
+  button.click();await flush();
+  outgoing.time(27);
+  outgoing.ended=true;outgoing.paused=true;outgoing.time(30);
+  for(let i=0;i<4;i++)t.mock.timers.tick(6000);
+  assert.deepEqual(attempted,[...playlists.mountain.slice(1),'after-the-rain.ogg']);
+  assert.equal(outgoing.attempts,1);
+  assert.equal(button.attrs['aria-pressed'],'false');
+  assert.ok(media.every(el=>el.paused));
+  assert.equal(notices.length,1);
+});

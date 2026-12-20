@@ -20,14 +20,14 @@ function createSoundtrack({media,button,habitat='mountain',report=()=>{},fadeSec
   const src=catalogs[list][index];
   return {list,index,src};
  }
- function pick(from){
+ function pick(from,skipped){
   const list=catalogs[target], offset=from?.list===target?from.index+1:0;
   for(let step=0;step<list.length;step++){
    const track=trackAt(target,(offset+step)%list.length);
-   if(!failed.has(track.src))return track;
+   if(!failed.has(track.src)&&!skipped?.has(track.src))return track;
   }
   const fallback=trackAt('fallback',0);
-  return !failed.has(fallback.src)?fallback:null;
+  return !failed.has(fallback.src)&&!skipped?.has(fallback.src)?fallback:null;
  }
  function setStatus(){
   const label=enabled?'Mute music':'Unmute music';
@@ -65,9 +65,9 @@ function createSoundtrack({media,button,habitat='mountain',report=()=>{},fadeSec
   if(active.track.list!==target&&pick(active.track)?.src!==active.track.src)tick();
   else prepare();
  }
- function advance(){
+ function advance(skipped=new Set()){
   if(!enabled||!primed||fade)return;
-  const track=pick(active.track);
+  const track=pick(active.track,skipped);
   if(!track){unavailable();return;}
   if(!canFade||track.src===active.track.src){
    if(active.el.ended||active.el.error||track.list!==active.track.list)playActive(track);
@@ -76,7 +76,7 @@ function createSoundtrack({media,button,habitat='mountain',report=()=>{},fadeSec
   const id=generation;
   const next=other();
   load(next,track);restart(next);next.el.volume=0;
-  const transition={next,start:null,length:fadeSeconds,outgoing:active.el.volume};fade=transition;opening=null;
+  const transition={next,start:null,length:fadeSeconds,outgoing:active.el.volume,deadline:Date.now()+6000,skipped};fade=transition;opening=null;
   Promise.resolve(next.el.play()).then(()=>{
    if(id!==generation||fade!==transition)return;
    transition.start=next.el.currentTime;
@@ -92,13 +92,25 @@ function createSoundtrack({media,button,habitat='mountain',report=()=>{},fadeSec
     canFade=false;tick();return;
    }
    failed.add(track.src);
-   advance();
+   advance(skipped);
   });
  }
  function tick(){
   if(!enabled||!primed)return;
   if(fade){
-   if(fade.start===null)return;
+   if(fade.start===null){
+    if(Date.now()<fade.deadline)return;
+    const {next,skipped}=fade;
+    fade=null;
+    skipped.add(next.track.src);
+    skipped.add(active.track.src);
+    // Cancel pending native playback before reusing the deck. The old
+    // promise's handlers also verify transition identity.
+    next.el.pause();level(next,0);
+    level(active,volume);
+    advance(skipped);
+    return;
+   }
    const part=Math.min(1,Math.max(0,(fade.next.el.currentTime-fade.start)/fade.length));
    active.el.volume=fade.outgoing*(1-part);
    fade.next.el.volume=volume*part;
@@ -172,7 +184,7 @@ function createSoundtrack({media,button,habitat='mountain',report=()=>{},fadeSec
   deck.el.addEventListener('error',()=>{
    if(!enabled||!primed||!deck.track||!deck.el.error)return;
    failed.add(deck.track.src);
-   if(deck===fade?.next){fade=null;deck.el.pause();if(!active.el.ended&&!active.el.error)active.el.volume=volume;advance();}
+   if(deck===fade?.next){const {skipped}=fade;fade=null;deck.el.pause();if(!active.el.ended&&!active.el.error)active.el.volume=volume;advance(skipped);}
    else if(deck===active){advance();}
    else if(!fade){prepare();}
   });
