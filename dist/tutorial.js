@@ -55,6 +55,12 @@ if(typeof document !== 'undefined') (() => {
     confirming=false;
     guide.hidden=true;
   }
+  function setBoardEntry(tile) {
+    const scene=get('scene');
+    scene.querySelector('[tabindex="0"]')?.setAttribute('tabindex','-1');
+    tile.setAttribute('tabindex','0');
+    scene.dispatchEvent(new CustomEvent('sunwell-camera-entry',{detail:+tile.dataset.tile}));
+  }
   function clearHighlights(){
     get('scene').querySelectorAll('.lesson-tile').forEach(tile => {tile.classList.remove('lesson-tile');tile.removeAttribute('aria-description');});
     grow.classList.remove('lesson-action');
@@ -145,9 +151,7 @@ if(typeof document !== 'undefined') (() => {
             const scene=get('scene');
             const target=scene.querySelector('.lesson-tile');
             if(target) {
-              scene.querySelector('[tabindex="0"]')?.setAttribute('tabindex','-1');
-              target.setAttribute('tabindex','0');
-              scene.dispatchEvent(new CustomEvent('sunwell-camera-entry',{detail:+target.dataset.tile}));
+              setBoardEntry(target);
               target.focus();
             } else get('lessonSkip').focus();
           }
@@ -178,13 +182,16 @@ if(typeof document !== 'undefined') (() => {
         grow.disabled=true;
         get('palette').querySelectorAll('button').forEach(b => b.disabled=b.dataset.tool!==s.tool);
         if(next!==step || chosen!==s.tool) api.choose(s.tool);
-        if(next!==step) window.sunwellTerraceView?.followGuide(s.tile);
+        const stepChanged=next!==step;
+        if(stepChanged) window.sunwellTerraceView?.followGuide(s.tile);
         step=next;
         doneHint=false;
         const target=get('scene').querySelector('[data-tile="'+s.tile+'"]');
         if(target) {
           target.classList.add('lesson-tile');
           target.setAttribute('aria-description','Guide target for this step');
+          // Tab should reach the task on first visit and after a reload, without moving focus.
+          if(stepChanged) setBoardEntry(target);
         }
         display(s.title,s.text,'FIRST WATER LOOP  '+(next+1)+' / '+(steps.length+1));
       } else if(hasFlow(snapshot)) {
