@@ -4,7 +4,7 @@ const {readFileSync}=require('node:fs');
 const vm=require('node:vm');
 const source=readFileSync(require.resolve('../dist/tutorial.js'),'utf8');
 
-function workshop(mode='creative', prior=null, hasSave=true){
+function workshop(mode='creative', prior=null, hasSave=true, initialBoard=Array(40).fill(null)){
  const elements=new Map(), classes=new Set(), resets=[],events=[];
  let active;
  const node=id=>{
@@ -15,15 +15,27 @@ function workshop(mode='creative', prior=null, hasSave=true){
   return elements.get(id);
  };
  let saved=prior?JSON.stringify(prior):null, failWrites=false, failReset=false;
+ const tileAttrs=Array.from({length:40},(_,i)=>new Map([['tabindex',i===0?'0':'-1']]));
+ const tiles=tileAttrs.map((attrs,i)=>({
+  ...node('tile-'+i),classList:{add(){},remove(){}},dataset:{tile:String(i)},setAttribute:(key,value)=>attrs.set(key,value),
+  removeAttribute:key=>attrs.delete(key)
+ }));
+ const tabEntries=()=>tiles.filter((_,i)=>tileAttrs[i].get('tabindex')==='0');
+ const scene=node('scene');
+ scene.querySelector=selector=>selector==='[tabindex="0"]'?tabEntries()[0]:
+  selector==='.lesson-tile'?tiles.find((_,i)=>tileAttrs[i].has('aria-description')):
+  tiles[Number(selector.match(/"(\d+)"/)?.[1])];
+ const entries=[];
+ scene.dispatchEvent=e=>entries.push(e.detail);
  const {window}=vm.runInNewContext(source+'\n;({window});',{
   document:{getElementById:node,addEventListener(){},body:node('body'),get activeElement(){return active;}},
-  window:{},localStorage:{getItem:()=>saved,setItem:(_,value)=>{const record=JSON.parse(value);if(failWrites===true||(typeof failWrites==='function'&&failWrites(record)))throw new Error('QuotaExceededError');events.push(['guide',record]);saved=value}},
+  window:{},CustomEvent:class{constructor(_,options){this.detail=options.detail;}},localStorage:{getItem:()=>saved,setItem:(_,value)=>{const record=JSON.parse(value);if(failWrites===true||(typeof failWrites==='function'&&failWrites(record)))throw new Error('QuotaExceededError');events.push(['guide',record]);saved=value}},
  });
  const guide=window.sunwellTutorial;
  guide.initialize({hasSave,isValidLayout:a=>Array.isArray(a)&&a.length===40&&a.every(o=>o===null||['tank','pipe','filter','bed','solar','battery','lamp'].includes(o.t)),isCreative:()=>mode==='creative',reset:(snapshot,options)=>{events.push(['reset',options]);if(failReset)return false;resets.push({mode,snapshot});return true},choose(){}});
- const render=()=>guide.render({board:Array(40).fill(null),powered:false,wet:new Set(),tool:'inspect'});
+ const render=(board=initialBoard)=>guide.render({board,powered:false,wet:new Set(),tool:'inspect'});
  render();
- return {node,guide,events,failReset(value){failReset=value},active:()=>active,classes,resets,render,saved:()=>saved,failWrites(value){failWrites=value},setMode(value){mode=value}};
+ return {node,guide,events,entries,tabEntries:()=>tabEntries().map(tile=>+tile.dataset.tile),failReset(value){failReset=value},active:()=>active,classes,resets,render,saved:()=>saved,failWrites(value){failWrites=value},setMode(value){mode=value}};
 }
 test('dismissal clears the pending tutorial action as well as its panel',()=>{
  const w=workshop();
@@ -177,4 +189,23 @@ test('an invalid recovery record does not trap the guide or touch the saved gree
  w.node('lessonNext').onclick();
  assert.equal(w.resets.length,1);
  assert.deepEqual(JSON.parse(w.saved()),{active:true,previous:Array(40).fill(null)});
+});
+
+test('a fresh or resumed guide puts its first pending step at the board Tab entry without stealing focus',()=>{
+ const fresh=workshop('creative',null,false);
+ assert.deepEqual(fresh.tabEntries(),[9]);
+ assert.deepEqual(fresh.entries,[9]);
+ assert.equal(fresh.active(),undefined);
+ const board=Array(40).fill(null);
+ board[9]={t:'tank'};
+ const resumed=workshop('creative',{active:true},true,board);
+ assert.deepEqual(resumed.tabEntries(),[10]);
+ assert.deepEqual(resumed.entries,[10]);
+ assert.equal(resumed.active(),undefined);
+ resumed.node('lessonSkip').focus();
+ board[10]={t:'pipe'};
+ resumed.render(board);
+ assert.deepEqual(resumed.tabEntries(),[18]);
+ assert.equal(resumed.active(),resumed.node('lessonSkip'));
+ assert.deepEqual(workshop().tabEntries(),[0]);
 });
