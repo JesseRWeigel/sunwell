@@ -534,13 +534,17 @@ function detail(){const o=board[selected];const box=$('observe');box.querySelect
  }
 }
 function refresh(){soundtrack.setHabitat(showcase?'mountain':habitats[mode]);if(mode==='steward'&&!showcase)light=(farm.hour-6)*Math.PI/12;svg();detail();fieldStatus();$('undo').disabled=!undo.length;window.sunwellTutorial?.render({board,powered:energy(board)>0,wet:loops(board).wet,tool});}
-function pick(i,keyboard){if(watch)return;if(window.sunwellTutorial?.allowPlacement(i,tool)===false)return;setPreview(null);selected=i;focus=i;const o=board[i];
+function pick(i,keyboard){if(watch)return;if(window.sunwellTutorial?.allowPlacement(i,tool)===false)return;
+ const hadTileFocus=document.activeElement===S.querySelector('[data-tile="'+i+'"]');
+ setPreview(null);selected=i;focus=i;const o=board[i];
  if(tool==='inspect'){refresh();$('notice').textContent=o?'Inspecting '+data[o.t][o.v][0]+'.':'This space is ready to build.';}
  else if(tool==='erase'&&!o){refresh();$('notice').textContent='Already empty.';}
  else if(samePart(o,tool,variant)){refresh();notice(data[o.t][o.v][0]+' is already here.');}
  else if(locked(tool,variant)){notice('That part is not unlocked yet.');}
  else{const next=board.slice();next[i]=tool==='erase'?null:item(tool,variant);commit(next,tool==='erase'?'Piece removed.':'Placed '+data[tool][variant][0]+'.');}
- if(!keyboard)return;
+ // Redrawing the board replaces the clicked rect. Restore its focus only
+ // if the browser gave it focus, and let the guide own its camera and focus.
+ if(!keyboard&&(!hadTileFocus||document.body.classList.contains('guided')))return;
  if(document.body.classList.contains('guided')){
   // Focusing the previous tile after a redraw can reverse the guide's camera move.
   const target=S.querySelector('.lesson-tile');
@@ -553,7 +557,7 @@ function pick(i,keyboard){if(watch)return;if(window.sunwellTutorial?.allowPlacem
   }
   if(!$('grow').disabled){$('grow').focus();return;}
  }
- S.querySelector('[data-tile="'+i+'"]')?.focus();
+ S.querySelector('[data-tile="'+i+'"]')?.focus({preventScroll:!keyboard});
 }
 S.addEventListener('click',e=>{if(e.target.matches('[data-tile]'))pick(+e.target.dataset.tile,false);});
 S.addEventListener('sunwell-camera-entry',e=>{focus=e.detail;});

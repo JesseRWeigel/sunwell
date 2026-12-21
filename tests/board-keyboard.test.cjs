@@ -20,3 +20,31 @@ test('Escape on a board tile disarms a build tool without interrupting the guide
  assert.deepEqual(escape('inspect',false),[0,0]);
  assert.deepEqual(escape('erase',false,false),[0,0]);
 });
+
+const pickHandler=source.slice(source.indexOf('function pick('),source.indexOf("S.addEventListener('click'"));
+function inspect({keyboard=false, guided=false, pointerFocused=true}={}) {
+ const outside={}, oldTile={}, body={classList:{contains:name=>name==='guided'&&guided}};
+ const document={activeElement:pointerFocused?oldTile:outside,body};
+ let replacementCalls=0, guideCalls=0;
+ const replacement={focus(){replacementCalls++;document.activeElement=this}};
+ const next={dataset:{tile:'10'},setAttribute(){},focus(){guideCalls++;document.activeElement=this}};
+ let tile=oldTile;
+ const S={querySelector(selector){
+  if(selector==='[data-tile="9"]')return tile;
+  if(selector==='.lesson-tile')return next;
+  return null;
+ }};
+ const scope={S,document,window:{},watch:false,tool:'inspect',board:[],selected:0,focus:0,
+  $:()=>({}),setPreview(){},refresh(){
+   if(document.activeElement===oldTile)document.activeElement=body;
+   tile=replacement;
+  }};
+ vm.runInNewContext(pickHandler+'\npick(9,'+keyboard+');',scope);
+ return {replacementCalls,guideCalls,keptOutside:document.activeElement===outside};
+}
+test('Tile redraw preserves pointer focus without taking over the guide or stealing unrelated focus',()=>{
+ assert.deepEqual(inspect(),{replacementCalls:1,guideCalls:0,keptOutside:false});
+ assert.deepEqual(inspect({pointerFocused:false}),{replacementCalls:0,guideCalls:0,keptOutside:true});
+ assert.deepEqual(inspect({guided:true}),{replacementCalls:0,guideCalls:0,keptOutside:false});
+ assert.deepEqual(inspect({keyboard:true,guided:true}),{replacementCalls:0,guideCalls:1,keptOutside:false});
+});
