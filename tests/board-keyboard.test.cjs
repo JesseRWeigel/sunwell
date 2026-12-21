@@ -22,7 +22,8 @@ test('Escape on a board tile disarms a build tool without interrupting the guide
 });
 
 const pickHandler=source.slice(source.indexOf('function pick('),source.indexOf("S.addEventListener('click'"));
-function inspect({keyboard=false, guided=false, pointerFocused=true}={}) {
+const noticeHandler=source.slice(source.indexOf('const notice=msg'),source.indexOf('const commit='));
+function inspect({keyboard=false, guided=false, pointerFocused=true, mode='creative', tool='inspect'}={}) {
  const outside={}, oldTile={}, body={classList:{contains:name=>name==='guided'&&guided}};
  const document={activeElement:pointerFocused?oldTile:outside,body};
  let replacementCalls=0, guideCalls=0;
@@ -34,12 +35,14 @@ function inspect({keyboard=false, guided=false, pointerFocused=true}={}) {
   if(selector==='.lesson-tile')return next;
   return null;
  }};
- const scope={S,document,window:{},watch:false,tool:'inspect',board:[],selected:0,focus:0,
-  $:()=>({}),setPreview(){},refresh(){
+ const feedback={notice:{textContent:'Placed Goldfish.'},'farm-notice':{textContent:'Placed Goldfish.'}};
+ const scope={S,document,window:{},watch:false,tool,mode,board:[],selected:0,focus:0,
+  $:id=>feedback[id],setPreview(){},refresh(){
    if(document.activeElement===oldTile)document.activeElement=body;
    tile=replacement;
   }};
- vm.runInNewContext(pickHandler+'\npick(9,'+keyboard+');',scope);
+ vm.runInNewContext(noticeHandler+pickHandler+'\npick(9,'+keyboard+');',scope);
+ if(mode==='steward')return Object.values(feedback).map(node=>node.textContent);
  return {replacementCalls,guideCalls,keptOutside:document.activeElement===outside};
 }
 test('Tile redraw preserves pointer focus without taking over the guide or stealing unrelated focus',()=>{
@@ -47,4 +50,9 @@ test('Tile redraw preserves pointer focus without taking over the guide or steal
  assert.deepEqual(inspect({pointerFocused:false}),{replacementCalls:0,guideCalls:0,keptOutside:true});
  assert.deepEqual(inspect({guided:true}),{replacementCalls:0,guideCalls:0,keptOutside:false});
  assert.deepEqual(inspect({keyboard:true,guided:true}),{replacementCalls:0,guideCalls:1,keptOutside:false});
+});
+
+test('Stewardship refreshes both feedback surfaces when tile inspection or removal changes no layout',()=>{
+ assert.deepEqual(inspect({mode:'steward'}),['This space is ready to build.','This space is ready to build.']);
+ assert.deepEqual(inspect({mode:'steward',tool:'erase'}),['Already empty.','Already empty.']);
 });
