@@ -537,8 +537,8 @@ function refresh(){soundtrack.setHabitat(showcase?'mountain':habitats[mode]);if(
 function pick(i,keyboard){if(watch)return;if(window.sunwellTutorial?.allowPlacement(i,tool)===false)return;
  const hadTileFocus=document.activeElement===S.querySelector('[data-tile="'+i+'"]');
  setPreview(null);selected=i;focus=i;const o=board[i];
- if(tool==='inspect'){refresh();$('notice').textContent=o?'Inspecting '+data[o.t][o.v][0]+'.':'This space is ready to build.';}
- else if(tool==='erase'&&!o){refresh();$('notice').textContent='Already empty.';}
+ if(tool==='inspect'){refresh();notice(o?'Inspecting '+data[o.t][o.v][0]+'.':'This space is ready to build.');}
+ else if(tool==='erase'&&!o){refresh();notice('Already empty.');}
  else if(samePart(o,tool,variant)){refresh();notice(data[o.t][o.v][0]+' is already here.');}
  else if(locked(tool,variant)){notice('That part is not unlocked yet.');}
  else{const next=board.slice();next[i]=tool==='erase'?null:item(tool,variant);commit(next,tool==='erase'?'Piece removed.':'Placed '+data[tool][variant][0]+'.');}
@@ -604,7 +604,7 @@ motion.onclick=()=>{paused=!paused;renderMotion();saveSettings();};
 renderMotion();
 const soundtrack=window.sunwellSoundtrack.createSoundtrack({
  media:[$('score'),$('score-next')], button:$('music'), habitat:habitats[mode],
- report:msg=>$('notice').textContent=msg
+ report:notice
 });
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');let last=performance.now();
 setInterval(()=>{const now=performance.now(),dt=Math.min(1000,now-last);last=now;
