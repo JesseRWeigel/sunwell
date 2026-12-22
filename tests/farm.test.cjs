@@ -199,3 +199,37 @@ test('Steward reports a disconnected fish tank even when the first loop works',(
  board[39]=g.item('filter','clay');
  assert.match(render(),/loop is balanced/);
 });
+
+test('a compact eastern return still circulates when joined by a branch to dense western plumbing',()=>{
+ const board=expandedGreenhouse(5);
+ board[29]=g.item('pipe','copper'); // Joins the two systems without closing another return.
+ const water=g.loops(board);
+ assert.equal(water.groups.length,2);
+ assert.equal(water.wet.has(29),false,'the bridge itself is not a return');
+ assert.deepEqual([...water.links.get(30)].sort((a,b)=>a-b),[31,38]);
+ assert.equal(water.wet.has(38),true);
+ assert.equal(s.advance(board,water,s.fresh(),'mountain').layout[38].g,.30);
+ assert.equal(s.advance(board,water,s.fresh(),'mountain').layout[8].g,.30);
+ const opened=board.slice();opened[31]=null;
+ const dry=g.loops(opened);
+ assert.equal(dry.groups.length,1);
+ assert.equal(dry.wet.has(38),false);
+ assert.equal(s.advance(opened,dry,s.fresh(),'mountain').layout[38].g,0);
+});
+
+test('the compact fallback also finds six- and eight-tile returns beside dense plumbing',()=>{
+ for(const height of [3,4]){
+  const board=expandedGreenhouse(5);
+  for(let y=5-height;y<5;y++)for(const x of [6,7])board[g.key(x,y)]=g.item('pipe','copper');
+  const tank=g.key(6,5-height);
+  board[tank]=g.item('tank','goldfish');
+  board[38]=g.item('bed','lettuce');
+  board[39]=g.item('filter','clay');
+  board[29]=g.item('pipe','copper');
+  const water=g.loops(board);
+  assert.equal(water.groups.length,2,'height '+height);
+  assert.equal(water.wet.has(tank),true);
+  assert.equal(water.wet.has(38),true);
+  assert.equal(s.advance(board,water,s.fresh(),'mountain').layout[38].g,.30);
+ }
+});
