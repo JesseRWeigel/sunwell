@@ -209,3 +209,23 @@ test('a fresh or resumed guide puts its first pending step at the board Tab entr
  assert.equal(resumed.active(),resumed.node('lessonSkip'));
  assert.deepEqual(workshop().tabEntries(),[0]);
 });
+
+test('undoing growth resets the completion handoff for the next growth',()=>{
+ const w=workshop('creative',{active:true});
+ const board=Array(40).fill(null);
+ for(const [tile,t] of [[9,'tank'],[10,'pipe'],[18,'filter'],[17,'bed'],[13,'solar']])board[tile]={t,g:0};
+ const snapshot={board,powered:true,wet:new Set([9,10,18,17]),tool:'solar'};
+ w.guide.render(snapshot);
+ w.node('grow').focus();
+ board[17].g=.1;
+ w.guide.render(snapshot);
+ assert.equal(w.active(),w.node('lessonNext'));
+ board[17].g=0;
+ w.guide.render(snapshot);
+ assert.equal(w.node('grow').disabled,false);
+ w.node('grow').focus();
+ board[17].g=.1;
+ w.guide.render(snapshot);
+ assert.equal(w.node('grow').disabled,true);
+ assert.equal(w.active(),w.node('lessonNext'));
+});

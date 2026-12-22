@@ -205,6 +205,7 @@ if(typeof document !== 'undefined') (() => {
           display('The loop is alive', 'Try a second bed or add a lamp. Or switch to the eye icon and just watch the fish.', 'YOUR GREENHOUSE', 'Build freely');
           if(handOffFocus) get('lessonNext').focus();
         } else {
+          doneHint=false;
           grow.classList.add('lesson-action');
           display('Watch the leaves unfurl','Tap Let it grow. This garden runs at your pace.','FIRST WATER LOOP  6 / 6');
         }
