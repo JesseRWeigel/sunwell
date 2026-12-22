@@ -45,15 +45,28 @@ function loops(a){const wet=new Set(), growth=new Map(), links=new Map();
   }
   return component;
  }
+ // A dense network can spend the component-wide cap before a neighboring,
+ // complete tank/filter/bed loop is visited. Remember every eligible tank.
+ const starts=[];
  for(let id=0;id<a.length;id++)if(a[id]?.t==='tank'){
-  const start=neighbors(id).filter(j=>watery(a[j])&&a[j].t!=='tank'); if(start.length<2)continue;
-  const component=componentAt(id),path=[id], seen=new Set([id]);
-  function walk(i,filter,bed){if(--component.remaining<0)return;path.push(i);seen.add(i); if(a[i].t==='filter')filter=a[i].v;if(a[i].t==='bed')bed=true;
-   for(const j of neighbors(i)){if(j===id){if(path.length>=4&&filter&&bed){for(const [k,p] of path.entries()){wet.add(p);if(!links.has(p))links.set(p,new Set());links.get(p).add(path[(k+1)%path.length]);links.get(p).add(path[(k+path.length-1)%path.length]);if(a[p].t==='bed')growth.set(p,Math.max(growth.get(p)||0,a[id].v==='tilapia'?.75:a[id].v==='trout'&&filter!=='moving'?.6:1));}}}
-   else if(!seen.has(j)&&watery(a[j])&&a[j].t!=='tank'&&component.remaining>0)walk(j,filter,bed);}
-   path.pop();seen.delete(i);}
-  for(const k of start)if(component.remaining>0)walk(k,null,false);
+  const start=neighbors(id).filter(j=>watery(a[j])&&a[j].t!=='tank');
+  if(start.length>=2)starts.push({id,start});
  }
+ function findReturns({id,start},allowance,maxLength){
+  const path=[id],seen=new Set([id]);
+  function walk(i,filter,bed){if(--allowance.remaining<0)return;path.push(i);seen.add(i); if(a[i].t==='filter')filter=a[i].v;if(a[i].t==='bed')bed=true;
+   for(const j of neighbors(i)){if(j===id){if(path.length>=4&&filter&&bed){for(const [k,p] of path.entries()){wet.add(p);if(!links.has(p))links.set(p,new Set());links.get(p).add(path[(k+1)%path.length]);links.get(p).add(path[(k+path.length-1)%path.length]);if(a[p].t==='bed')growth.set(p,Math.max(growth.get(p)||0,a[id].v==='tilapia'?.75:a[id].v==='trout'&&filter!=='moving'?.6:1));}}}
+   else if(path.length<maxLength&&!seen.has(j)&&watery(a[j])&&a[j].t!=='tank'&&allowance.remaining>0)walk(j,filter,bed);}
+   path.pop();seen.delete(i);}
+  for(const k of start)if(allowance.remaining>0)walk(k,null,false);
+ }
+ for(const start of starts)findReturns(start,componentAt(start.id),a.length);
+ // If the full search exhausted its allowance, guarantee compact returns for
+ // every tank in that component. Eight tiles includes 2×2, 2×3, 2×4 and
+ // 3×3 perimeter loops. The extra search is bounded by path length; ordinary
+ // fully explored components do not pay for it.
+ for(const start of starts)if(componentAt(start.id).remaining<=0)
+  findReturns(start,{remaining:Infinity},8);
  const groups=[], visited=new Set();
  for(const i of wet)if(!visited.has(i)){
   const group=[i];visited.add(i);
