@@ -456,6 +456,9 @@ function toolUI(){
 }
 function fieldStatus(){
  const isSteward=mode==='steward';
+ // Creative and the guide need visible feedback too; Stewardship has its mirror.
+ // Keep one live region, and leave the watch view uncluttered.
+ $('notice').classList.toggle('sr-only',isSteward||watch);
  $('farm-budget').hidden=!isSteward;
  $('help').hidden=isSteward||document.body.classList.contains('guided');
  $('creative').setAttribute('aria-pressed',String(!isSteward));
@@ -500,6 +503,7 @@ function setMode(next){
  if(mode===next||document.body.classList.contains('guided'))return;
  window.sunwellTutorial?.dismissConfirmation?.();
  save();mode=next;saveSettings();loadMode();undo=[];selected=-1;focus=0;tool='inspect';variant='';setPreview(null);toolUI();
+ $('notice').textContent='Choose a tile or a tool.';
  $('farm-notice').textContent='';refresh();
 }
 $('creative').onclick=()=>setMode('creative');
