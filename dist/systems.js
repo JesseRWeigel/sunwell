@@ -46,6 +46,20 @@ function budget(board,water,state,habitat='mountain'){
  return {capacity,rated,solar,pump,lamps,charge,pumpOn,lampsOn,darkness,tileStats,waste,filter,nutrients,crops,
    nextCharge:Math.max(0,Math.min(capacity,charge+solar-(pumpOn?pump:0)-(lampsOn?lamps:0)))};
 }
+// This reports actual served demand in the current game hour, not merely solar output.
+function powerSummary(b){
+ const demand=b.pump+b.lamps;
+ const supplied=(b.pumpOn?b.pump:0)+(b.lampsOn?b.lamps:0);
+ const battery=Math.max(0,supplied-b.solar);
+ const charging=Math.max(0,b.nextCharge-b.charge);
+ const parts=[demand?supplied+' of '+demand+' W supplied':'No equipment drawing power'];
+ if(b.solar)parts.push('solar '+b.solar+' W');
+ if(battery)parts.push('battery '+battery+' W');
+ if(charging)parts.push('charging '+charging+' W');
+ if(b.pump&&!b.pumpOn)parts.push(b.lamps?'pump and lamps off':'pump off');
+ else if(b.lamps&&!b.lampsOn)parts.push('lamps off');
+ return parts.join(' · ');
+}
 // Each tick represents one game hour. Energy is W × one hour, in Wh.
 // Waste, filter and crop values are relative game units per day, not stocking advice.
 function advance(board,water,state,habitat,hours=6){
@@ -102,7 +116,7 @@ function loopConditions(link,pumpOn){
  if(!link)return ['No filtered return loop. Connect the tank, pipe, filter and bed in a square.'];
  if(!pumpOn)return ['Loop is closed, but the pump is off. Check solar power or stored energy.'];
  const conditions=[];
- if(link.load>link.room)conditions.push('Fish waste exceeds this loop’s filter capacity. Add filtration or choose lower-waste fish.');
+ if(link.load>link.room)conditions.push('Fish waste exceeds this loop’s filter capacity. Upgrade filtration on the closed return path or choose lower-waste fish.');
  if(link.feed<link.need)conditions.push('Not enough nutrients for these crops. Reduce demand or improve nutrient supply.');
  if(link.temperature<1)conditions.push('This habitat’s water temperature slows crop growth in this loop.');
  return conditions.length?conditions:['Balanced loop.'];
@@ -117,7 +131,7 @@ function stats(t,v,habitat='mountain'){
  if(t==='lamp')return [a.watts+' W at night','Pump gets power first'];
  return ['0 W draw','Same flow as the other finishes'];
 }
-const api={rules,habitats,milestones,fresh,atNight,budget,advance,overnightOutlook,stats,loopConditions,nightPumpWarning};
+const api={rules,habitats,milestones,fresh,atNight,budget,advance,overnightOutlook,stats,loopConditions,nightPumpWarning,powerSummary};
 if(typeof module!=='undefined')module.exports=api;
 else root.sunwellSystems=api;
 })(globalThis);
