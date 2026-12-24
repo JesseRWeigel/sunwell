@@ -482,19 +482,20 @@ function fieldStatus(){
    (outlook.powered<outlook.hours?' Try adding daytime charging or storage, or reducing the load.':'');
  const localFault=[...b.tileStats.values()].find(o=>o.load>o.room||o.need>o.feed);
  const dryTank=board.some((o,i)=>o?.t==='tank'&&!water.wet.has(i));
+ const dryFilter=board.some((o,i)=>o?.t==='filter'&&!water.wet.has(i));
  const dryBed=board.some((o,i)=>o?.t==='bed'&&!water.wet.has(i));
  const fmt=(n)=>String(Math.round(n));
  $('farm-clock').textContent='Day '+farm.day+' · '+String(farm.hour).padStart(2,'0')+':00';
- $('farm-power').textContent=b.solar+' / '+(b.pump+b.lamps)+' W';
+ $('farm-power').textContent=sim.powerSummary(b);
  $('farm-charge').textContent=fmt(b.charge)+' / '+b.capacity+' Wh';
  $('farm-meter').max=b.capacity||1;$('farm-meter').value=b.charge;$('farm-meter').hidden=!b.capacity;
  $('farm-water').textContent=b.waste+' waste / '+b.filter+' filtered capacity · '+b.nutrients+' nutrients / '+b.crops+' needed';
  $('farm-hint').textContent=!b.pump?'Start with a tank, pipe, clay filter and a lettuce bed in a square. Add a solar panel anywhere.':
  !b.pumpOn?(b.darkness?sim.nightPumpWarning(b).hint+' No fish are lost.':'Add solar or reduce the load to restart the pump.'):
  !water.wet.size?'Complete the return path: tank, pipe, filter and bed must form a closed loop.':
- localFault?.load>localFault?.room?'One loop has more fish waste than its filters can process. Add a filter to that loop or switch fish.':
+ localFault?.load>localFault?.room?'One loop has more fish waste than its filters can process. Upgrade filtration on its closed return path or switch fish.':
  localFault?'One loop is short on nutrients. Use fewer beds or choose fish and filters that supply more.':
- dryTank||dryBed?'Some '+(dryTank?(dryBed?'tanks and beds':'fish tanks'):'beds')+' are not connected to a filtered return loop.':
+ dryTank||dryBed||dryFilter?'Some '+new Intl.ListFormat('en',{style:'long',type:'conjunction'}).format([dryTank?(dryBed||dryFilter?'tanks':'fish tanks'):'',dryBed?'beds':'',dryFilter?'filters':''].filter(Boolean))+' are not connected to a closed filtered return loop.':
  'The loop is balanced. Advance time to grow crops and charge batteries during daylight.';
  const goals=Object.keys(sim.milestones),next=goals.find(k=>!farm.achieved[k]);
  $('farm-goal').textContent=(goals.filter(k=>farm.achieved[k]).length)+' / 3 milestones · '+(next?sim.milestones[next]:'All parts unlocked');

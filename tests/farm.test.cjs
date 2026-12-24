@@ -198,6 +198,8 @@ test('Steward reports a disconnected fish tank even when the first loop works',(
  board[31]=g.item('pipe','copper');
  board[39]=g.item('filter','clay');
  assert.match(render(),/loop is balanced/);
+ board[20]=g.item('filter','moving');
+ assert.match(render(),/Some filters are not connected/);
 });
 
 test('a compact eastern return still circulates when joined by a branch to dense western plumbing',()=>{
@@ -232,4 +234,23 @@ test('the compact fallback also finds six- and eight-tile returns beside dense p
   assert.equal(water.wet.has(38),true);
   assert.equal(s.advance(board,water,s.fresh(),'mountain').layout[38].g,.30);
  }
+});
+
+test('power readout distinguishes battery, solar, curtailed and unserved demand without changing the farm',()=>{
+ const a=make({battery:true,lamps:1}),water=g.loops(a);
+ const show=(hour,charge)=>s.powerSummary(s.budget(a,water,{...s.fresh(),hour,charge}));
+ assert.equal(show(8,0),'20 of 20 W supplied · solar 85 W · charging 65 W');
+ assert.equal(show(18,280),'26 of 26 W supplied · battery 26 W');
+ assert.equal(show(18,20),'20 of 26 W supplied · battery 20 W · lamps off');
+ assert.equal(show(18,5),'0 of 26 W supplied · pump and lamps off');
+ assert.equal(show(8,280),'20 of 20 W supplied · solar 85 W');
+ assert.equal(s.powerSummary(s.budget(Array(40).fill(null),g.loops([]),s.fresh())),'No equipment drawing power');
+});
+
+test('a disconnected filter cannot balance a working loop and inspection says why',()=>{
+ const a=make({fish:'trout'});a[19]=g.item('filter','moving');
+ const b=s.budget(a,g.loops(a),s.fresh());
+ assert.equal(b.tileStats.get(9).room,8);
+ assert.equal(b.tileStats.has(19),false);
+ assert.match(s.loopConditions(b.tileStats.get(9),b.pumpOn)[0],/closed return path/);
 });

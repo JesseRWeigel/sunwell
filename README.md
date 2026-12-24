@@ -7,7 +7,7 @@ A quiet solarpunk aquaponics game. Build a greenhouse, complete water loops, and
 To run locally, serve the files in `dist/` with a static web server, then open `index.html`.
 
 - **Creative:** every part is available. Build for looks, inspect or watch your farm.
-- **Stewardship:** begin with bare ground and basic parts. Make a square with a tank, pipe, biofilter and bed. Add solar anywhere. Add a battery, then advance time from the workbench. A power shortage stops the pump; an imbalanced loop slows growth instead of killing fish. Watching and leaving the page do not advance farm time.
+- **Stewardship:** begin with bare ground and basic parts. Make a square with a tank, pipe, biofilter and bed. Add solar anywhere. Add a battery, then advance time from the workbench. A power shortage stops the pump; an imbalanced loop slows growth instead of killing fish. The power panel reports actual demand served by solar or stored energy, plus charging and outages. Filters only process waste when they are on a closed return path. Watching and leaving the page do not advance farm time.
 - **Habitat:** Mountain Glasshouse and Tideglass Coast support the same layout, with different sun and water-temperature modifiers in Stewardship.
 - Open any workbench category to read its part cards before placing anything. Inspect a tile for connected-loop readings. Closing the first loop, harvesting a crop and powering a full night unlock parts.
 
