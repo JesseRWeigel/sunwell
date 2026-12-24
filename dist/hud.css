@@ -11,6 +11,7 @@
 }
 #game [hidden]{display:none!important}
 #game .sr-only{position:absolute;width:1px;height:1px;clip:rect(0,0,0,0);clip-path:inset(50%);white-space:nowrap;overflow:hidden;}
+#game #notice:not(.sr-only){width:min(780px,100%);min-height:1.4em;margin:6px auto 0;text-align:center;color:var(--hud-soft);font-size:.84rem;line-height:1.4;}
 #game .icon-defs{display:none}
 #game .workspace{position:relative;display:block;isolation:isolate}
 #game .garden{width:100%;max-width:none;border-radius:24px;overflow:hidden;margin:0;background:#2b594c;border:1px solid #bdcaa362;box-shadow:0 18px 60px #061c188e;}

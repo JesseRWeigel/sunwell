@@ -176,12 +176,12 @@ test('Steward reports a disconnected fish tank even when the first loop works',(
  const fn=source.slice(source.indexOf('function fieldStatus(){'),source.indexOf('function setMode(next)'));
  const board=make(), nodes=new Map();
  const $=id=>{
-  if(!nodes.has(id))nodes.set(id,{id,setAttribute(){},removeAttribute(){}});
+  if(!nodes.has(id))nodes.set(id,{id,setAttribute(){},removeAttribute(){},classList:{toggle(){}}});
   return nodes.get(id);
  };
  const render=()=>{
   vm.runInNewContext(fn+'\nfieldStatus()',{
-   $, mode:'steward', board, farm:s.fresh(), advanceHours:6, habitats:{steward:'mountain'},
+   $, mode:'steward', watch:false, board, farm:s.fresh(), advanceHours:6, habitats:{steward:'mountain'},
    sim:s, loops:g.loops, describeAdvance:g.describeAdvance, forecast:$('farm-forecast'),
    document:{body:{classList:{contains:()=>false}},querySelector:()=>$('over')}
   });
