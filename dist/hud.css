@@ -16,7 +16,7 @@
 #game .workspace{position:relative;display:block;isolation:isolate}
 #game .garden{width:100%;max-width:none;border-radius:24px;overflow:hidden;margin:0;background:#2b594c;border:1px solid #bdcaa362;box-shadow:0 18px 60px #061c188e;}
 #game .garden svg{width:100%;height:auto;display:block}
-#game .game-chrome{position:absolute;z-index:2;left:clamp(9px,2.1vw,30px);right:clamp(9px,2.1vw,30px);top:clamp(10px,2.2vw,30px);display:flex;align-items:flex-start;justify-content:space-between;gap:15px;pointer-events:none}
+#game .game-chrome{position:absolute;z-index:2;left:clamp(9px,2.1vw,30px);right:clamp(9px,2.1vw,30px);top:clamp(10px,2.2vw,30px);display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:8px 15px;pointer-events:none}
 #game .game-chrome button{pointer-events:auto}
 #game .game-title{color:#fffae4;text-shadow:0 2px 4px #172517,0 0 19px #0a1914,0 7px 40px #102211}
 #game .game-title .over{font-size:.66rem;letter-spacing:.28em;color:#fff8db}
@@ -28,7 +28,7 @@
 #game .game-icon svg,#game #palette svg{width:23px;height:23px;display:block;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
 #game .game-icon .on,#game .game-icon[aria-pressed=true] .off{display:none}
 #game .game-icon[aria-pressed=true] .on{display:block}
-#game .view-label{left:clamp(9px,2.1vw,30px);right:auto;top:clamp(70px,9vw,115px);display:flex;flex-wrap:wrap;flex-direction:column;align-items:start;gap:5px}
+#game .view-label{position:relative;inset:auto;grid-column:1/-1;display:flex;flex-wrap:wrap;flex-direction:column;align-items:start;justify-content:start;gap:5px;max-width:100%}
 #game .view-label >*{color:var(--hud-ink);background:var(--hud-glass);border-color:var(--hud-border);padding:3px 9px;line-height:1.2}
 #game .view-label #phase{opacity:.88;font-size:.68rem}
 #game .view-label #flow{font-size:.72rem}
@@ -76,16 +76,20 @@
   #game .workbench{margin:7px auto 0}
   #game #observe{position:relative;bottom:auto;right:auto;width:auto;margin:7px 0 0;padding:7px 10px}
   #game #palette button{min-width:43px}
-  #game .view-label{top:clamp(53px,10vw,72px)}
+  /* Put the controls and system status in flow on narrow screens.
+     Fixed overlay offsets cannot account for wrapped habitat names or long pump warnings. */
+  #game .game-chrome{position:relative;inset:auto;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;margin:0 0 9px;pointer-events:auto}
+  #game .game-title{min-width:0;overflow-wrap:anywhere}
+  #game .game-title h1{font-size:clamp(2rem,6vw,2.9rem);line-height:1}
+  #game .icon-actions{margin-left:auto}
+  #game .view-label{position:relative;inset:auto;flex-direction:row;flex-wrap:wrap;align-items:center;gap:4px;padding:6px;background:var(--hud);border:1px solid var(--hud-border);border-radius:12px}
+  #game .view-label >*{max-width:100%;overflow-wrap:anywhere}
+  .watching #game .game-chrome{margin-bottom:7px}
 }
 @media (max-width:490px){
   #game .game-title .over{font-size:.46rem;letter-spacing:.18em}
-  #game .game-chrome{top:6px;left:7px;right:7px}
-  #game .view-label{top:39px;left:7px}
-  #game .view-label #phase{display:none}
-  #game .view-label #flow{font-size:.57rem}
   #game .icon-actions{gap:4px}
-  #game .game-icon{width:35px;height:35px;min-width:35px;min-height:35px;border-radius:9px;padding:4px}
+  #game .game-icon{width:44px;height:44px;min-width:44px;min-height:44px;border-radius:9px;padding:6px}
   #game .game-icon svg,#game #palette svg{width:19px;height:19px}
   #game .workbench{width:100%;justify-items:stretch}
   #game .workbench-row:first-child{display:grid;grid-template-columns:minmax(0,1fr) auto auto}
