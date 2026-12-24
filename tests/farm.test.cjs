@@ -254,3 +254,22 @@ test('a disconnected filter cannot balance a working loop and inspection says wh
  assert.equal(b.tileStats.has(19),false);
  assert.match(s.loopConditions(b.tileStats.get(9),b.pumpOn)[0],/closed return path/);
 });
+
+test('creative crop growth follows the selected habitat for tilapia and trout',()=>{
+ const warm=make({fish:'tilapia'});
+ assert.ok(Math.abs(g.mature(warm,'mountain')[17].g-.24)<1e-9);
+ assert.ok(Math.abs(g.mature(warm,'coast')[17].g-.30)<1e-9);
+ const cool=make({fish:'trout',filter:'moving'});
+ assert.ok(Math.abs(g.mature(cool,'mountain')[17].g-.30)<1e-9);
+ assert.ok(Math.abs(g.mature(cool,'coast')[17].g-.24)<1e-9);
+});
+test('creative trout gets the moving-bed benefit anywhere on its actual return path',()=>{
+ const a=Array(40).fill(null);
+ // Both directions encounter a clay filter after the moving-bed filter.
+ for(const [i,t,v] of [[0,'tank','trout'],[1,'filter','clay'],[2,'pipe','copper'],
+ [10,'bed','lettuce'],[18,'filter','moving'],[17,'pipe','copper'],[16,'pipe','copper'],[8,'filter','clay'],[7,'solar','silicon']])a[i]=g.item(t,v);
+ assert.ok(Math.abs(g.mature(a,'mountain')[10].g-.30)<1e-9);
+ a[18]=g.item('pipe','copper');
+ a[19]=g.item('filter','moving'); // branch, not a filtered return
+ assert.ok(Math.abs(g.mature(a,'mountain')[10].g-.18)<1e-9);
+});
