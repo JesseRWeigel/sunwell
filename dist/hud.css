@@ -93,12 +93,21 @@
   #game .game-icon svg,#game #palette svg{width:19px;height:19px}
   #game .workbench{width:100%;justify-items:stretch}
   #game .workbench-row:first-child{display:grid;grid-template-columns:minmax(0,1fr) auto auto}
-  #game #palette{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+  #game #palette{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
   #game #palette button{height:40px;min-height:unset;min-width:0;font-size:.65rem;padding:2px 3px}
-  #game .workbench-row.variants-area{justify-content:center}
+  #game .workbench-row.variants-area{justify-content:center;flex-wrap:wrap}
+  #game .variants{min-width:0;max-width:100%}
+  #game #variant{max-width:100%;overflow-wrap:anywhere}
 }
 #game #showcase{position:absolute;right:clamp(9px,2vw,27px);bottom:clamp(8px,2vw,25px);z-index:2;min-height:38px;padding:5px 12px;background:var(--hud);color:var(--hud-ink);border-color:var(--hud-border);font-size:clamp(.69rem,1.4vw,.83rem);border-radius:999px;box-shadow:0 3px 14px #0619119c}
 #game #showcase:hover,#game #showcase:focus-visible{background:#f4e7be;color:#193528}
 
 #game .music-credit{display:block;text-align:center;margin:10px 0 0;color:var(--moss)}
 #game .music-credit a{color:var(--paper);text-underline-offset:.2em}
+
+/* Keep the selected action close to the board on compact screens. */
+#game #placement-hint{display:none}
+@media(max-width:780px){
+ #game #placement-hint:not([hidden]){display:block;margin:7px 0;padding:6px 9px;border-radius:10px;background:var(--hud);border:1px solid var(--hud-border);color:var(--hud-ink);font-size:.78rem;line-height:1.35;text-align:center}
+ .guided #game #placement-hint:not([hidden]),.watching #game #placement-hint:not([hidden]){display:none}
+}
