@@ -420,6 +420,16 @@ function thumbnail(t,v){
  h.innerHTML='<svg width="100%" height="100%" viewBox="'+(x-48)+' '+(y-39)+' 96 78" aria-hidden="true">'+(plumbingArt||fishArt||sprite(0,piece,false,'-catalog'))+'</svg>';
  return h;
 }
+// Bring the visible placement area back after the catalog restores focus to its opener.
+function focusPlacementBoard(){
+ const target=S.querySelector('[tabindex="0"]');
+ if(!target)return;
+ target.focus({preventScroll:true});
+ const bounds=S.getBoundingClientRect();
+ if(bounds.top>=0&&bounds.bottom<=window.innerHeight)return;
+ const region=bounds.height<=window.innerHeight?S:target;
+ region.scrollIntoView({block:'nearest',inline:'nearest'});
+}
 function openCatalog(t){
  if(!data[t]||field.open)return;
  $('field-title').textContent='Choose '+names[t].toLowerCase();
@@ -433,7 +443,7 @@ function openCatalog(t){
    const tip=document.createElement('p');tip.className='unlock';tip.textContent='Unlock: '+sim.milestones[reason]+'.';card.append(tip);
   }
   btn.type='button';btn.disabled=!!locked(t,v);btn.textContent=btn.disabled?'Not unlocked':'Build '+label;
-  btn.onclick=()=>{tool=t;variant=v;toolUI();field.close();notice('Choose a tile for '+label+'.');drawPlacement();S.querySelector('[tabindex="0"]')?.focus({preventScroll:true});};
+  btn.onclick=()=>{tool=t;variant=v;toolUI();field.close();notice('Choose a tile for '+label+'.');drawPlacement();focusPlacementBoard();};
   card.append(btn);$('field-cards').append(card);
  }
  field.showModal();
@@ -451,8 +461,12 @@ function palette(){for(const [t,name] of Object.entries(names)){
 function toolUI(){
  S.classList.toggle('building',tool!=='inspect');
  $('palette').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.tool===tool)));
- $('variant').hidden=!data[tool];
- $('variant').textContent=data[tool]?.[variant]?.[0]||'Browse parts';
+ const part=data[tool]?.[variant]?.[0], choose=$('variant'), hint=$('placement-hint');
+ choose.hidden=!data[tool];
+ choose.textContent=part?'Change '+part:'Browse parts';
+ choose.setAttribute('aria-label',part?'Change '+part+' in the parts catalog':'Browse parts catalog');
+ hint.hidden=!part&&tool!=='erase';
+ hint.textContent=part?'Place '+part+' on a tile. Use West or East beds for larger tiles.':tool==='erase'?'Choose a tile to remove. Undo puts it back.':'';
 }
 function fieldStatus(){
  const isSteward=mode==='steward';
