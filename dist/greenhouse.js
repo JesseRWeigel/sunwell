@@ -3,7 +3,7 @@
 const sim=typeof module!=='undefined'?require('./systems.js'):window.sunwellSystems;
 const W=8,H=5,X=164,Y=164,C=84,R=68;
 const names={inspect:'Inspect',tank:'Fish tank',pipe:'Pipe',filter:'Biofilter',bed:'Grow bed',solar:'Solar',battery:'Battery',lamp:'Lamp',erase:'Remove'};
-const data={tank:{goldfish:['Goldfish','Hardy ornamental fish. A forgiving first tank.','#f5a556'],tilapia:['Tilapia','Warm-water fish. In this cool greenhouse, their beds grow a little more slowly.','#dccab0'],trout:['Rainbow trout','Cool-water fish that like strong flow. A compact biofilter helps this demo’s trout loop thrive.','#efa7a4']},pipe:{copper:['Copper finish','Visible warm-colored pipe over a food-safe liner.','#aa603e'],blue:['Recycled blue','Reclaimed plastic with a blue finish.','#486c83'],glass:['Clear return','A transparent inspection section.','#628178']},filter:{clay:['Clay media','A porous medium gives bacteria room to turn fish waste into plant nutrients.','#bf805e'],moving:['Moving bed','An aerated, compact biofilter with floating media.','#77a8a2']},bed:{lettuce:['Lettuce','Quick leafy greens. A forgiving crop for the first loop.','#aed368'],basil:['Basil','A warm-loving herb you can snip and regrow.','#76ac5b'],tomato:['Tomato','A slower crop with high light and nutrient needs.','#ed8473'],flower:['Nasturtium','Edible orange flowers for color around the greenhouse.','#f3a04d']},solar:{silicon:['Salvaged silicon','Sturdy opaque panels. A good all-round source of power.','#435979'],glass:['Solar glass','Lets light into the greenhouse but makes less power.','#6eaaa5'],tandem:['Tandem tile','Speculative high-output tile for a future greenhouse.','#685c8b']},battery:{starter:['Cell rack','Stores daytime surplus for the pump after dark.','#8cbca3'],bank:['Stacked bank','A higher-capacity rack of replaceable cells.','#95baef']},lamp:{amber:['Amber lantern','A soft evening light.','#f7c76d'],jade:['Jade lantern','A cool green glow.','#abe6ab']}};
+const data={tank:{goldfish:['Goldfish','Hardy ornamental fish. A forgiving first tank.','#f5a556'],tilapia:['Tilapia','Warm-water fish. Crops grow faster in the coastal greenhouse.','#dccab0'],trout:['Rainbow trout','Cool-water fish that like strong flow. A compact biofilter helps this demo’s trout loop thrive.','#efa7a4']},pipe:{copper:['Copper finish','Visible warm-colored pipe over a food-safe liner.','#aa603e'],blue:['Recycled blue','Reclaimed plastic with a blue finish.','#486c83'],glass:['Clear return','A transparent inspection section.','#628178']},filter:{clay:['Clay media','A porous medium gives bacteria room to turn fish waste into plant nutrients.','#bf805e'],moving:['Moving bed','An aerated, compact biofilter with floating media.','#77a8a2']},bed:{lettuce:['Lettuce','Quick leafy greens. A forgiving crop for the first loop.','#aed368'],basil:['Basil','A warm-loving herb you can snip and regrow.','#76ac5b'],tomato:['Tomato','A slower crop with high light and nutrient needs.','#ed8473'],flower:['Nasturtium','Edible orange flowers for color around the greenhouse.','#f3a04d']},solar:{silicon:['Salvaged silicon','Sturdy opaque panels. A good all-round source of power.','#435979'],glass:['Solar glass','Lets light into the greenhouse but makes less power.','#6eaaa5'],tandem:['Tandem tile','Speculative high-output tile for a future greenhouse.','#685c8b']},battery:{starter:['Cell rack','Stores daytime surplus for the pump after dark.','#8cbca3'],bank:['Stacked bank','A higher-capacity rack of replaceable cells.','#95baef']},lamp:{amber:['Amber lantern','A soft evening light.','#f7c76d'],jade:['Jade lantern','A cool green glow.','#abe6ab']}};
 const item=(t,v,g=0)=>({t,v,g}); const key=(x,y)=>y*W+x;
 const samePart=(o,t,v)=>!!o&&o.t===t&&o.v===v;
 function starter(){const a=Array(W*H).fill(null);for(const [x,y,t,v,g] of [[1,1,'tank','goldfish'],[2,1,'pipe','copper'],[3,1,'filter','clay'],[4,1,'pipe','copper'],[4,2,'bed','lettuce',.57],[4,3,'pipe','copper'],[3,3,'pipe','copper'],[2,3,'bed','flower',.86],[1,3,'pipe','copper'],[1,2,'pipe','copper'],[6,0,'solar','silicon'],[7,0,'solar','glass'],[6,3,'lamp','amber'],[0,4,'lamp','jade']])a[key(x,y)]=item(t,v,g);return a}
@@ -30,7 +30,7 @@ function overlook(){
 const dirs=[[-1,0],[1,0],[0,-1],[0,1]];
 function neighbors(i){return dirs.map(([dx,dy])=>[i%W+dx,Math.floor(i/W)+dy]).filter(([x,y])=>x>=0&&x<W&&y>=0&&y<H).map(([x,y])=>key(x,y));}
 const watery=o=>o&&['tank','pipe','filter','bed'].includes(o.t);
-function loops(a){const wet=new Set(), growth=new Map(), links=new Map();
+function loops(a,habitat='mountain'){const wet=new Set(), growth=new Map(), links=new Map();
  // Keep path searches bounded without letting one disconnected plumbing system
  // consume the allowance of another. Tanks in the same system share the cap.
  const componentByTile=new Map();
@@ -54,11 +54,11 @@ function loops(a){const wet=new Set(), growth=new Map(), links=new Map();
  }
  function findReturns({id,start},allowance,maxLength){
   const path=[id],seen=new Set([id]);
-  function walk(i,filter,bed){if(--allowance.remaining<0)return;path.push(i);seen.add(i); if(a[i].t==='filter')filter=a[i].v;if(a[i].t==='bed')bed=true;
-   for(const j of neighbors(i)){if(j===id){if(path.length>=4&&filter&&bed){for(const [k,p] of path.entries()){wet.add(p);if(!links.has(p))links.set(p,new Set());links.get(p).add(path[(k+1)%path.length]);links.get(p).add(path[(k+path.length-1)%path.length]);if(a[p].t==='bed')growth.set(p,Math.max(growth.get(p)||0,a[id].v==='tilapia'?.75:a[id].v==='trout'&&filter!=='moving'?.6:1));}}}
-   else if(path.length<maxLength&&!seen.has(j)&&watery(a[j])&&a[j].t!=='tank'&&allowance.remaining>0)walk(j,filter,bed);}
+  function walk(i,filter,bed,moving){if(--allowance.remaining<0)return;path.push(i);seen.add(i); if(a[i].t==='filter'){filter=true;moving=moving||a[i].v==='moving';}if(a[i].t==='bed')bed=true;
+   for(const j of neighbors(i)){if(j===id){if(path.length>=4&&filter&&bed){for(const [k,p] of path.entries()){wet.add(p);if(!links.has(p))links.set(p,new Set());links.get(p).add(path[(k+1)%path.length]);links.get(p).add(path[(k+path.length-1)%path.length]);if(a[p].t==='bed')growth.set(p,Math.max(growth.get(p)||0,sim.habitats[habitat].temperatures[a[id].v]*(a[id].v==='trout'&&!moving?.6:1)));}}}
+   else if(path.length<maxLength&&!seen.has(j)&&watery(a[j])&&a[j].t!=='tank'&&allowance.remaining>0)walk(j,filter,bed,moving);}
    path.pop();seen.delete(i);}
-  for(const k of start)if(allowance.remaining>0)walk(k,null,false);
+  for(const k of start)if(allowance.remaining>0)walk(k,false,false,false);
  }
  for(const start of starts)findReturns(start,componentAt(start.id),a.length);
  // If the full search exhausted its allowance, guarantee compact returns for
@@ -75,7 +75,7 @@ function loops(a){const wet=new Set(), growth=new Map(), links=new Map();
  }
  return {wet,growth,groups,links};}
 function energy(a){return a.reduce((n,o)=>n+(o?.t==='solar'?{silicon:2,glass:1,tandem:3}[o.v]:0),0);}
-function mature(a){const water=loops(a);return a.map((o,i)=>o?.t==='bed'&&o.g<1&&water.growth.has(i)&&energy(a)>0?{...o,g:Math.min(1,o.g+({lettuce:.3,basil:.23,tomato:.16,flower:.21}[o.v])*water.growth.get(i)*Math.min(1,energy(a)/2))}:o);}
+function mature(a,habitat='mountain'){const water=loops(a,habitat);return a.map((o,i)=>o?.t==='bed'&&o.g<1&&water.growth.has(i)&&energy(a)>0?{...o,g:Math.min(1,o.g+({lettuce:.3,basil:.23,tomato:.16,flower:.21}[o.v])*water.growth.get(i)*Math.min(1,energy(a)/2))}:o);}
 const advanceHours=6;
 const cropStatus=g=>g>=1?'Mature and ready to harvest':Math.min(99,Math.round(g*100))+'% grown';
 function describeAdvance(board,{layout,next,stalled}){
@@ -600,7 +600,7 @@ $('grow').onclick=()=>{
   const next=sim.advance(board,loops(board),farm,habitats.steward,advanceHours);
   commit(next.layout,next.grown?'Time passed. Connected crops grew.':next.stalled?'Time passed. Check pump power and the return loop.':'Time passed. No crops needed growth.',next.next);return;
  }
- const a=mature(board);if(a.every((o,i)=>o===board[i])){$('notice').textContent='No bed needs time right now. Connect a closed, powered loop or plant something new.';return;}commit(a,'Time passed gently. Connected plants grew.');};
+ const a=mature(board,habitats.creative);if(a.every((o,i)=>o===board[i])){$('notice').textContent='No bed needs time right now. Connect a closed, powered loop or plant something new.';return;}commit(a,'Time passed gently. Connected plants grew.');};
 const viewToggle=$('showcase');
 function setShowcase(on){
  showcase=watch&&on;if(!showcase&&mode==='steward')light=(farm.hour-6)*Math.PI/12;
