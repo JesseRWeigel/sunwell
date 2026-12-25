@@ -14,7 +14,7 @@ const habitats={
  coast:{name:'Tideglass Coast',sun:1,temperatures:{goldfish:1,tilapia:1,trout:.8},summary:'A sunny coastal terrace. Rated solar × 1.0; warmer water favors tilapia over trout.'}
 };
 const milestones={loop:'Close and power your first water loop',harvest:'Harvest your first crop',night:'Keep a connected pump running through the night'};
-const fresh=()=>({hour:8,day:1,charge:0,nightHours:0,achieved:{},journal:{}});
+const fresh=()=>({hour:8,day:1,charge:0,nightHours:0,achieved:{},journal:{},seedBank:{}});
 // Older saves only knew whether the first harvest happened. Do not infer counts.
 function readCropJournal(value){
  const journal={};
@@ -26,12 +26,41 @@ function readCropJournal(value){
  }
  return journal;
 }
+// A bank entry represents a spare planting packet, not historical collections.
+function readSeedBank(value){
+ const bank={};
+ for(const crop of Object.keys(rules.bed)){
+  const count=value?.[crop];
+  if(Number.isSafeInteger(count)&&count>0)bank[crop]=count;
+ }
+ return bank;
+}
+function seedAvailability(board,state,crop){
+ if(!Object.hasOwn(rules.bed,crop))return {packets:0,source:null};
+ const packets=readSeedBank(state.seedBank)[crop]||0;
+ if(packets)return {packets,source:'bank'};
+ return {packets,source:board.some(o=>o?.t==='bed'&&o.v===crop)?null:'nursery'};
+}
+function plantCrop(board,state,crop){
+ const {source,packets}=seedAvailability(board,state,crop);
+ if(!source)return null;
+ if(source==='nursery')return state;
+ const seedBank=readSeedBank(state.seedBank);
+ if(packets===1)delete seedBank[crop];else seedBank[crop]=packets-1;
+ return {...state,seedBank};
+}
+function seedBankSummary(state){
+ const bank=readSeedBank(state.seedBank);
+ return Object.keys(rules.bed).map(crop=>(crop==='flower'?'Nasturtium':crop[0].toUpperCase()+crop.slice(1))+': '+(bank[crop]||0)).join(' · ');
+}
 function recordCrop(state,crop,action){
  if(!Object.hasOwn(rules.bed,crop)||!['harvest','seeds'].includes(action))return state;
  const journal=readCropJournal(state.journal);
  const record=journal[crop]||{harvest:0,seeds:0};
  journal[crop]={...record,[action]:Math.min(Number.MAX_SAFE_INTEGER,record[action]+1)};
- return {...state,journal,achieved:action==='harvest'?{...state.achieved,harvest:true}:state.achieved};
+ const seedBank=readSeedBank(state.seedBank);
+ if(action==='seeds')seedBank[crop]=Math.min(Number.MAX_SAFE_INTEGER,(seedBank[crop]||0)+1);
+ return {...state,journal,seedBank,achieved:action==='harvest'?{...state.achieved,harvest:true}:state.achieved};
 }
 function cropJournalSummary(value){
  const journal=readCropJournal(value);
@@ -156,7 +185,7 @@ function stats(t,v,habitat='mountain'){
  if(t==='lamp')return [a.watts+' W at night','Pump gets power first'];
  return ['0 W draw','Same flow as the other finishes'];
 }
-const api={rules,habitats,milestones,fresh,readCropJournal,recordCrop,cropJournalSummary,atNight,budget,advance,overnightOutlook,stats,loopConditions,nightPumpWarning,powerSummary};
+const api={rules,habitats,milestones,fresh,readSeedBank,seedAvailability,plantCrop,seedBankSummary,readCropJournal,recordCrop,cropJournalSummary,atNight,budget,advance,overnightOutlook,stats,loopConditions,nightPumpWarning,powerSummary};
 if(typeof module!=='undefined')module.exports=api;
 else root.sunwellSystems=api;
 })(globalThis);

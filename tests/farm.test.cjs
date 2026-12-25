@@ -289,3 +289,27 @@ test('crop journal counts harvest and seed collection independently without retr
  const a=make(), advanced=s.advance(a,g.loops(a),third,'mountain');
  assert.deepEqual(advanced.next.journal,third.journal);
 });
+
+test('nursery starts and collectible seed packets allow recovery and expansion without historical seed grants',()=>{
+ const board=Array(40).fill(null),legacy={...s.fresh(),seedBank:undefined,achieved:{harvest:true},journal:{lettuce:{harvest:5,seeds:3}}};
+ assert.deepEqual(s.readSeedBank(legacy.seedBank),{});
+ assert.equal(s.seedAvailability(board,legacy,'lettuce').source,'nursery');
+ assert.equal(s.plantCrop(board,legacy,'lettuce'),legacy);
+ board[17]=g.item('bed','lettuce',1);
+ assert.equal(s.plantCrop(board,legacy,'lettuce'),null);
+ const harvest=s.recordCrop(legacy,'lettuce','harvest');
+ assert.deepEqual(harvest.seedBank,{});
+ const seeds=s.recordCrop(legacy,'lettuce','seeds');
+ assert.deepEqual(seeds.seedBank,{lettuce:1});
+ assert.equal(seeds.journal.lettuce.seeds,4);
+ const planted=s.plantCrop(board,seeds,'lettuce');
+ assert.deepEqual(planted.seedBank,{});
+ assert.deepEqual(seeds.seedBank,{lettuce:1}); // undo snapshots stay intact
+ assert.equal(s.plantCrop(board,planted,'lettuce'),null);
+ assert.equal(s.plantCrop(board,planted,'basil'),planted);
+ board[17]=null;
+ assert.equal(s.plantCrop(board,planted,'lettuce'),planted);
+ assert.equal(s.plantCrop(board,planted,'not-a-crop'),null);
+ assert.deepEqual(s.readSeedBank({lettuce:2,basil:-1,tomato:2.5,flower:'1',invalid:7}),{lettuce:2});
+ assert.match(s.seedBankSummary(seeds),/Lettuce: 1/);
+});
