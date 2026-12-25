@@ -70,6 +70,14 @@ function cropJournalSummary(value){
  }).join(' · ');
 }
 const atNight=hour=>hour<6||hour>=18;
+const gridWidth=8;
+const lampReach=2;
+function cropLight(board,position,darkness,lampsOn){
+ if(!darkness)return {factor:1,label:'Daylight'};
+ const near=board.some((o,i)=>o?.t==='lamp'&&Math.abs(i%gridWidth-position%gridWidth)+Math.abs(Math.floor(i/gridWidth)-Math.floor(position/gridWidth))<=lampReach);
+ if(near&&lampsOn)return {factor:1,label:'Powered night light'};
+ return {factor:.5,label:near?'Nearby lantern is off':'Unlit at night'};
+}
 const sum=(list,fn)=>list.reduce((n,i)=>n+fn(i),0);
 const r=o=>rules[o.t][o.v];
 function budget(board,water,state,habitat='mountain'){
@@ -94,7 +102,10 @@ function budget(board,water,state,habitat='mountain'){
    const temperature=Math.min(...tanks.map(i=>habitatRules.temperatures[board[i].v]));
    const stress=load>room?room/load:1;
    const factor=(need?Math.min(1,feed/need):0)*stress*temperature;
-   for(const i of group)tileStats.set(i,{load,room,need,feed,factor,temperature});
+   for(const i of group){
+     const light=board[i].t==='bed'?cropLight(board,i,darkness,lampsOn):null;
+     tileStats.set(i,{load,room,need,feed,factor:factor*(light?.factor??1),temperature,light});
+   }
    waste+=load;filter+=room;crops+=need;nutrients+=feed;
  }
  return {capacity,rated,solar,pump,lamps,charge,pumpOn,lampsOn,darkness,tileStats,waste,filter,nutrients,crops,
@@ -182,10 +193,10 @@ function stats(t,v,habitat='mountain'){
  if(t==='bed')return [a.need+' nutrient units/day',Math.ceil(1/a.growth*6)+' powered hours to mature in ideal conditions'];
  if(t==='solar')return [a.watts+' W rated',Math.round(a.watts*habitats[habitat].sun)+' W in this habitat by day','0 W at night'];
  if(t==='battery')return [a.wh+' Wh storage','About '+(a.wh/20)+' hours for one 20 W goldfish pump'];
- if(t==='lamp')return [a.watts+' W at night','Pump gets power first'];
+ if(t==='lamp')return [a.watts+' W at night','Supports beds within 2 tile steps at night','Pump gets power first'];
  return ['0 W draw','Same flow as the other finishes'];
 }
-const api={rules,habitats,milestones,fresh,readSeedBank,seedAvailability,plantCrop,seedBankSummary,readCropJournal,recordCrop,cropJournalSummary,atNight,budget,advance,overnightOutlook,stats,loopConditions,nightPumpWarning,powerSummary};
+const api={rules,habitats,milestones,fresh,readSeedBank,seedAvailability,plantCrop,seedBankSummary,readCropJournal,recordCrop,cropJournalSummary,atNight,cropLight,budget,advance,overnightOutlook,stats,loopConditions,nightPumpWarning,powerSummary};
 if(typeof module!=='undefined')module.exports=api;
 else root.sunwellSystems=api;
 })(globalThis);
