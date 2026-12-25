@@ -111,3 +111,11 @@
  #game #placement-hint:not([hidden]){display:block;margin:7px 0;padding:6px 9px;border-radius:10px;background:var(--hud);border:1px solid var(--hud-border);color:var(--hud-ink);font-size:.78rem;line-height:1.35;text-align:center}
  .guided #game #placement-hint:not([hidden]),.watching #game #placement-hint:not([hidden]){display:none}
 }
+
+/* Offer an explicit detail jump near the selected tile without moving the board on tap. */
+#game #inspect-shortcut{display:none}
+@media(max-width:780px){
+ #game #inspect-shortcut:not([hidden]){display:block;width:100%;min-height:44px;margin:7px 0;padding:6px 9px;border-radius:10px;background:var(--hud);border:1px solid var(--hud-border);color:var(--hud-ink);font-size:.82rem;line-height:1.35;text-align:center}
+ .guided #game #inspect-shortcut:not([hidden]),.watching #game #inspect-shortcut:not([hidden]){display:none}
+ #game #infoTitle:focus-visible{outline:2px solid var(--hud-brass);outline-offset:3px}
+}

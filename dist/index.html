@@ -50,6 +50,7 @@
 <button id="showcase" type="button" hidden>Visit the overlook</button>
 </div>
 <p id="placement-hint" hidden></p>
+<button id="inspect-shortcut" type="button" aria-controls="observe" hidden></button>
 <div id="terrace-view" role="group" aria-label="Greenhouse camera" hidden>
 <span class="sr-only">Choose a half of the greenhouse for larger building tiles.</span>
 <button type="button" data-view="all" aria-pressed="true" aria-controls="scene">Whole terrace</button>
@@ -61,7 +62,7 @@
 <div class="lesson-actions"><button id="lessonNext" type="button" hidden></button><button id="lessonSkip" type="button">Skip guide</button></div>
 </div>
 <aside id="tools" aria-label="Building tools">
-<div id="observe"><h2 id="infoTitle">Your greenhouse</h2><p id="info">Pick something from the workbench, or inspect a tile.</p></div>
+<div id="observe"><h2 id="infoTitle" tabindex="-1">Your greenhouse</h2><p id="info">Pick something from the workbench, or inspect a tile.</p></div>
 <div class="workbench">
 <div class="workbench-row">
 <div id="palette" role="group" aria-label="Build palette"></div>

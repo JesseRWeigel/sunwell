@@ -466,6 +466,7 @@ function toolUI(){
  choose.textContent=part?'Change '+part:'Browse parts';
  choose.setAttribute('aria-label',part?'Change '+part+' in the parts catalog':'Browse parts catalog');
  hint.hidden=!part&&tool!=='erase';
+ renderInspectShortcut();
  hint.textContent=part?'Place '+part+' on a tile. Use West or East beds for larger tiles.':tool==='erase'?'Choose a tile to remove. Undo puts it back.':'';
 }
 function fieldStatus(){
@@ -534,7 +535,13 @@ $('habitat').onclick=()=>{
  }
  field.showModal();
 };
-function detail(){const o=board[selected];const box=$('observe');box.querySelectorAll('.crop,.inspect-stats').forEach(e=>e.remove());if(selected<0){$('infoTitle').textContent='Your greenhouse';$('info').textContent='Pick a part from the workbench, or inspect a tile.';return;}
+function renderInspectShortcut(){
+ const shortcut=$('inspect-shortcut'), o=board[selected];
+ shortcut.hidden=tool!=='inspect'||selected<0;
+ shortcut.textContent=shortcut.hidden?'':'Details: '+(o?data[o.t][o.v][0]:'Empty floor')+' ↓';
+}
+$('inspect-shortcut').onclick=()=>{$('infoTitle').focus({preventScroll:true});$('observe').scrollIntoView({block:'start',inline:'nearest'});};
+function detail(){renderInspectShortcut();const o=board[selected];const box=$('observe');box.querySelectorAll('.crop,.inspect-stats').forEach(e=>e.remove());if(selected<0){$('infoTitle').textContent='Your greenhouse';$('info').textContent='Pick a part from the workbench, or inspect a tile.';return;}
  $('infoTitle').textContent=o?data[o.t][o.v][0]:'Empty floor';$('info').textContent=o?data[o.t][o.v][1]:'Pick something from the build palette and place it on this tile.';
  if(o){const info=sim.stats(o.t,o.v,habitats[mode]);if(mode==='creative'&&watery(o)){
   const connected=loops(board).wet.has(selected);
