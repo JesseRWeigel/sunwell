@@ -11,7 +11,7 @@ function run(src) {
  const localStorage={getItem:k=>disk.get(k)??null,setItem(k,v){if(failing)throw Error('QuotaExceededError');disk.set(k,v);}};
  const state=new Function('document','localStorage','window',`
   const W=1,H=1,starter=()=>[null],data={tank:{goldfish:['Goldfish']},bed:{lettuce:['Lettuce']}};
-  const sim={habitats:{mountain:{}},fresh:()=>({day:1,hour:0,charge:0}),milestones:{},readCropJournal:v=>v||{}};
+  const sim={habitats:{mountain:{}},fresh:()=>({day:1,hour:0,charge:0}),milestones:{},readCropJournal:v=>v||{},readSeedBank:v=>v||{}};
   const setPreview=()=>{},toolUI=()=>{},refresh=()=>{};
   ${section}
   ${switcher}

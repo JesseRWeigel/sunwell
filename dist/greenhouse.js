@@ -128,7 +128,7 @@ function loadMode(){
   const f=previous?.farm;
   farm=Number.isInteger(f?.hour)&&f.hour>=0&&f.hour<24&&Number.isFinite(f.charge)&&Number.isInteger(f.day)&&f.day>0?{
    hour:f.hour,day:f.day,charge:Math.max(0,f.charge),nightHours:Number.isInteger(f.nightHours)?Math.min(12,Math.max(0,f.nightHours)):0,
-   achieved:Object.fromEntries(Object.keys(sim.milestones).map(k=>[k,f.achieved?.[k]===true])),journal:sim.readCropJournal(f.journal)
+   achieved:Object.fromEntries(Object.keys(sim.milestones).map(k=>[k,f.achieved?.[k]===true])),journal:sim.readCropJournal(f.journal),seedBank:sim.readSeedBank(f.seedBank)
   }:sim.fresh();
  }
 }
@@ -377,7 +377,7 @@ function drawPlacement(){
   return;
  }
  const existing=board[tile], erase=tool==='erase';
- if(erase?!existing:samePart(existing,tool,variant)){if(view.hasChildNodes())view.replaceChildren();return;}
+ if((mode==='steward'&&tool==='bed'&&!sim.seedAvailability(board,farm,variant).source)||(erase?!existing:samePart(existing,tool,variant))){if(view.hasChildNodes())view.replaceChildren();return;}
  const [x,y]=center(tile);
  const shape='<rect class="placement-pad '+(erase||existing?'replacing':'')+'" x="'+(x-38)+'" y="'+(y-30)+'" width="76" height="60" rx="9"/>';
  let mock='',joins='';
@@ -442,7 +442,13 @@ function openCatalog(t){
   if(locked(t,v)){
    const tip=document.createElement('p');tip.className='unlock';tip.textContent='Unlock: '+sim.milestones[reason]+'.';card.append(tip);
   }
-  btn.type='button';btn.disabled=!!locked(t,v);btn.textContent=btn.disabled?'Not unlocked':'Build '+label;
+  const seeds=mode==='steward'&&t==='bed'?sim.seedAvailability(board,farm,v):null;
+  if(seeds&&!locked(t,v)){
+   const tip=document.createElement('p');tip.className='unlock';
+   tip.textContent=seeds.source==='bank'?seeds.packets+' spare seed packet'+(seeds.packets===1?'':'s')+' available.':seeds.source==='nursery'?'Free nursery start for your first bed of this crop.':'Collect seeds from a mature '+label+' bed to expand.';
+   card.append(tip);
+  }
+  btn.type='button';btn.disabled=!!locked(t,v)||!!(seeds&&!seeds.source);btn.textContent=locked(t,v)?'Not unlocked':btn.disabled?'Collect seeds first':'Build '+label;
   btn.onclick=()=>{tool=t;variant=v;toolUI();field.close();notice('Choose a tile for '+label+'.');drawPlacement();focusPlacementBoard();};
   card.append(btn);$('field-cards').append(card);
  }
@@ -467,7 +473,8 @@ function toolUI(){
  choose.setAttribute('aria-label',part?'Change '+part+' in the parts catalog':'Browse parts catalog');
  hint.hidden=!part&&tool!=='erase';
  renderInspectShortcut();
- hint.textContent=part?'Place '+part+' on a tile. Use West or East beds for larger tiles.':tool==='erase'?'Choose a tile to remove. Undo puts it back.':'';
+ const seeds=mode==='steward'&&tool==='bed'?sim.seedAvailability(board,farm,variant):null;
+ hint.textContent=seeds&&!seeds.source?'Collect seeds from a mature '+part+' bed or choose a different part.':part?'Place '+part+' on a tile. Use West or East beds for larger tiles.':tool==='erase'?'Choose a tile to remove. Undo puts it back.':'';
 }
 function fieldStatus(){
  const isSteward=mode==='steward';
@@ -515,6 +522,7 @@ function fieldStatus(){
  const goals=Object.keys(sim.milestones),next=goals.find(k=>!farm.achieved[k]);
  $('farm-goal').textContent=(goals.filter(k=>farm.achieved[k]).length)+' / 3 milestones · '+(next?sim.milestones[next]:'All parts unlocked');
  $('farm-journal').textContent=sim.cropJournalSummary(farm.journal);
+ $('farm-seeds').textContent=sim.seedBankSummary(farm);
 }
 function setMode(next){
  if(mode===next||document.body.classList.contains('guided'))return;
@@ -556,7 +564,7 @@ function detail(){renderInspectShortcut();const o=board[selected];const box=$('o
   const p=document.createElement('p');p.className='crop';p.textContent=cropStatus(o.g);box.append(p);
   if(o.g>=1){
    const i=selected;
-   for(const [label,g,msg] of [['Harvest',o.v==='basil'?.45:0,'Harvested.'],['Collect seeds',0,'Seeds collected; fresh starts planted in this bed.']]){
+   for(const [label,g,msg] of [['Harvest',o.v==='basil'?.45:0,'Harvested.'],['Collect seeds',0,mode==='steward'?'Seeds collected: one spare planting packet banked and this bed replanted.':'Seeds collected; fresh starts planted in this bed.']]){
     const b=document.createElement('button');b.className='crop';b.textContent=label;
     b.onclick=()=>{
      const restoreFocus=document.activeElement===b;
@@ -574,7 +582,7 @@ function detail(){renderInspectShortcut();const o=board[selected];const box=$('o
   }
  }
 }
-function refresh(){soundtrack.setHabitat(showcase?'mountain':habitats[mode]);if(mode==='steward'&&!showcase)light=(farm.hour-6)*Math.PI/12;svg();detail();fieldStatus();$('undo').disabled=!undo.length;window.sunwellTutorial?.render({board,powered:energy(board)>0,wet:loops(board).wet,tool});}
+function refresh(){soundtrack.setHabitat(showcase?'mountain':habitats[mode]);if(mode==='steward'&&!showcase)light=(farm.hour-6)*Math.PI/12;svg();toolUI();detail();fieldStatus();$('undo').disabled=!undo.length;window.sunwellTutorial?.render({board,powered:energy(board)>0,wet:loops(board).wet,tool});}
 function pick(i,keyboard){if(watch)return;if(window.sunwellTutorial?.allowPlacement(i,tool)===false)return;
  const hadTileFocus=document.activeElement===S.querySelector('[data-tile="'+i+'"]');
  setPreview(null);selected=i;focus=i;const o=board[i];
@@ -582,7 +590,17 @@ function pick(i,keyboard){if(watch)return;if(window.sunwellTutorial?.allowPlacem
  else if(tool==='erase'&&!o){refresh();notice('Already empty.');}
  else if(samePart(o,tool,variant)){refresh();notice(data[o.t][o.v][0]+' is already here.');}
  else if(locked(tool,variant)){notice('That part is not unlocked yet.');}
- else{const next=board.slice();next[i]=tool==='erase'?null:item(tool,variant);commit(next,tool==='erase'?'Piece removed.':'Placed '+data[tool][variant][0]+'.');}
+ else{
+  const planting=mode==='steward'&&tool==='bed';
+  const seeds=planting?sim.seedAvailability(board,farm,variant):null;
+  const nextFarm=planting?sim.plantCrop(board,farm,variant):farm;
+  if(!nextFarm){refresh();notice('Collect seeds from a mature '+data.bed[variant][0]+' bed before adding another.');}
+  else{
+   const next=board.slice();next[i]=tool==='erase'?null:item(tool,variant);
+   const source=seeds?.source==='bank'?' from a banked seed packet':seeds?.source==='nursery'?' from the nursery':'';
+   commit(next,tool==='erase'?'Piece removed.':'Placed '+data[tool][variant][0]+source+'.',nextFarm);
+  }
+ }
  // Redrawing the board replaces the clicked rect. Restore its focus only
  // if the browser gave it focus, and let the guide own its camera and focus.
  if(!keyboard&&(!hadTileFocus||document.body.classList.contains('guided')))return;
