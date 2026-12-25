@@ -14,7 +14,32 @@ const habitats={
  coast:{name:'Tideglass Coast',sun:1,temperatures:{goldfish:1,tilapia:1,trout:.8},summary:'A sunny coastal terrace. Rated solar × 1.0; warmer water favors tilapia over trout.'}
 };
 const milestones={loop:'Close and power your first water loop',harvest:'Harvest your first crop',night:'Keep a connected pump running through the night'};
-const fresh=()=>({hour:8,day:1,charge:0,nightHours:0,achieved:{}});
+const fresh=()=>({hour:8,day:1,charge:0,nightHours:0,achieved:{},journal:{}});
+// Older saves only knew whether the first harvest happened. Do not infer counts.
+function readCropJournal(value){
+ const journal={};
+ for(const crop of Object.keys(rules.bed)){
+  const record=value?.[crop];
+  const count=key=>Number.isSafeInteger(record?.[key])&&record[key]>=0?record[key]:0;
+  const harvest=count('harvest'),seeds=count('seeds');
+  if(harvest||seeds)journal[crop]={harvest,seeds};
+ }
+ return journal;
+}
+function recordCrop(state,crop,action){
+ if(!Object.hasOwn(rules.bed,crop)||!['harvest','seeds'].includes(action))return state;
+ const journal=readCropJournal(state.journal);
+ const record=journal[crop]||{harvest:0,seeds:0};
+ journal[crop]={...record,[action]:Math.min(Number.MAX_SAFE_INTEGER,record[action]+1)};
+ return {...state,journal,achieved:action==='harvest'?{...state.achieved,harvest:true}:state.achieved};
+}
+function cropJournalSummary(value){
+ const journal=readCropJournal(value);
+ return Object.keys(rules.bed).map(crop=>{
+  const {harvest=0,seeds=0}=journal[crop]||{};
+  return crop[0].toUpperCase()+crop.slice(1)+': '+harvest+' harvest'+(harvest===1?'':'s')+', '+seeds+' seed collection'+(seeds===1?'':'s');
+ }).join(' · ');
+}
 const atNight=hour=>hour<6||hour>=18;
 const sum=(list,fn)=>list.reduce((n,i)=>n+fn(i),0);
 const r=o=>rules[o.t][o.v];
@@ -131,7 +156,7 @@ function stats(t,v,habitat='mountain'){
  if(t==='lamp')return [a.watts+' W at night','Pump gets power first'];
  return ['0 W draw','Same flow as the other finishes'];
 }
-const api={rules,habitats,milestones,fresh,atNight,budget,advance,overnightOutlook,stats,loopConditions,nightPumpWarning,powerSummary};
+const api={rules,habitats,milestones,fresh,readCropJournal,recordCrop,cropJournalSummary,atNight,budget,advance,overnightOutlook,stats,loopConditions,nightPumpWarning,powerSummary};
 if(typeof module!=='undefined')module.exports=api;
 else root.sunwellSystems=api;
 })(globalThis);

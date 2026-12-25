@@ -128,7 +128,7 @@ function loadMode(){
   const f=previous?.farm;
   farm=Number.isInteger(f?.hour)&&f.hour>=0&&f.hour<24&&Number.isFinite(f.charge)&&Number.isInteger(f.day)&&f.day>0?{
    hour:f.hour,day:f.day,charge:Math.max(0,f.charge),nightHours:Number.isInteger(f.nightHours)?Math.min(12,Math.max(0,f.nightHours)):0,
-   achieved:Object.fromEntries(Object.keys(sim.milestones).map(k=>[k,f.achieved?.[k]===true]))
+   achieved:Object.fromEntries(Object.keys(sim.milestones).map(k=>[k,f.achieved?.[k]===true])),journal:sim.readCropJournal(f.journal)
   }:sim.fresh();
  }
 }
@@ -514,6 +514,7 @@ function fieldStatus(){
  'The loop is balanced. Advance time to grow crops and charge batteries during daylight.';
  const goals=Object.keys(sim.milestones),next=goals.find(k=>!farm.achieved[k]);
  $('farm-goal').textContent=(goals.filter(k=>farm.achieved[k]).length)+' / 3 milestones · '+(next?sim.milestones[next]:'All parts unlocked');
+ $('farm-journal').textContent=sim.cropJournalSummary(farm.journal);
 }
 function setMode(next){
  if(mode===next||document.body.classList.contains('guided'))return;
@@ -559,8 +560,9 @@ function detail(){renderInspectShortcut();const o=board[selected];const box=$('o
     const b=document.createElement('button');b.className='crop';b.textContent=label;
     b.onclick=()=>{
      const restoreFocus=document.activeElement===b;
+     if(board[i]!==o||o.g<1)return;
      const a=board.slice();a[i]={...a[i],g};
-     commit(a,msg,mode==='steward'&&label==='Harvest'?{...farm,achieved:{...farm.achieved,harvest:true}}:farm);
+     commit(a,msg,mode==='steward'?sim.recordCrop(farm,o.v,label==='Harvest'?'harvest':'seeds'):farm);
      const tile=restoreFocus&&S.querySelector('[data-tile="'+i+'"]');
      if(tile){
       S.querySelector('[tabindex="0"]')?.setAttribute('tabindex','-1');

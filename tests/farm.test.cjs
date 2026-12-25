@@ -273,3 +273,19 @@ test('creative trout gets the moving-bed benefit anywhere on its actual return p
  a[19]=g.item('filter','moving'); // branch, not a filtered return
  assert.ok(Math.abs(g.mature(a,'mountain')[10].g-.18)<1e-9);
 });
+
+test('crop journal counts harvest and seed collection independently without retroactive claims',()=>{
+ const legacy={...s.fresh(),achieved:{harvest:true},journal:undefined};
+ assert.deepEqual(s.readCropJournal(legacy.journal),{});
+ const first=s.recordCrop(legacy,'basil','harvest'),second=s.recordCrop(first,'basil','seeds');
+ const third=s.recordCrop(second,'lettuce','harvest');
+ assert.deepEqual(third.journal,{lettuce:{harvest:1,seeds:0},basil:{harvest:1,seeds:1}});
+ assert.equal(third.achieved.harvest,true);
+ assert.deepEqual(first.journal,{basil:{harvest:1,seeds:0}});
+ assert.equal(legacy.journal,undefined);
+ assert.equal(s.recordCrop(s.fresh(),'basil','seeds').achieved.harvest,undefined);
+ assert.match(s.cropJournalSummary(third.journal),/Basil: 1 harvest, 1 seed collection/);
+ assert.deepEqual(s.readCropJournal({invalid:{harvest:99},basil:{harvest:-1,seeds:2},tomato:{harvest:2.5,seeds:'4'}}),{basil:{harvest:0,seeds:2}});
+ const a=make(), advanced=s.advance(a,g.loops(a),third,'mountain');
+ assert.deepEqual(advanced.next.journal,third.journal);
+});
