@@ -334,3 +334,18 @@ test('supplemental lights make an actual local night growth difference with pump
  assert.equal(s.cropLight(wrap,8,true,true).factor,.5);
  assert.equal(s.cropLight(wrap,15,true,true).factor,1);
 });
+
+test('light stocking can relieve overload but lowers crop nutrient supply, with the same pump',()=>{
+ const a=make({fish:'trout',bed:'tomato'}),state=s.fresh();
+ const before=s.budget(a,g.loops(a),state);
+ assert.equal(before.waste,12);assert.equal(before.tileStats.get(17).factor,8/12);
+ a[9]={...a[9],stock:'light'};
+ const after=s.budget(a,g.loops(a),state);
+ assert.equal(after.waste,6);assert.equal(after.nutrients,6);assert.equal(after.pump,before.pump);
+ assert.equal(after.tileStats.get(17).factor,.75);
+ a[17]=g.item('bed','lettuce');
+ assert.equal(s.budget(a,g.loops(a),state).tileStats.get(17).factor,1);
+ a[9]={...a[9],stock:'standard'};
+ assert.equal(s.budget(a,g.loops(a),state).tileStats.get(17).factor,8/12);
+ assert.equal(s.stockDensity({stock:'bogus'}),1);
+});

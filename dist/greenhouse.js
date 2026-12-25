@@ -249,7 +249,7 @@ function sprite(i,o,wet,idSuffix=""){const [x,y]=center(i),color=data[o.t][o.v][
   s=shadow(33,15,19)+art('tank',x-38,y-33,76,60)+`<clipPath id="water-${i}${idSuffix}"><ellipse cx="${mx}" cy="${my}" rx="28.2" ry="17.1"/></clipPath><g clip-path="url(#water-${i}${idSuffix})" class="tank-surface">`
   +ellipse(mx,my,29,18,'url(#water-glass)')
   +`<path d="M${mx-30} ${my+3}q9-19 19-19h9q-15 12-23 23zm18 10q17-18 27-27h4q-18 16-24 26z" fill="#e7ffe9" opacity=".21" class="tank-skylight"/>`
-  +ellipse(mx-4,my-3,20,7.2,'none','class="ripples" stroke="#d2fce9" stroke-width=".85"')+fish(mx-8,my,color,'a',.86)+fish(mx+7,my-3,color,'b',.86)+fish(mx+2,my+4,color,'c',.86)+ellipse(mx+8,my-6,16,4,'none','class="ripples surface-glint" stroke="#d1ffe0" stroke-width=".42"')
+  +ellipse(mx-4,my-3,20,7.2,'none','class="ripples" stroke="#d2fce9" stroke-width=".85"')+fish(mx-8,my,color,'a',.86)+fish(mx+7,my-3,color,'b',.86)+(sim.stockDensity(o)===1?fish(mx+2,my+4,color,'c',.86):'')+ellipse(mx+8,my-6,16,4,'none','class="ripples surface-glint" stroke="#d1ffe0" stroke-width=".42"')
   +(wet?`<g class="tank-return"><ellipse cx="${mx+16}" cy="${my-3}" rx="7" ry="4"/><ellipse cx="${mx+16}" cy="${my-3}" rx="7" ry="4" class="second"/></g>`:'')+'</g>';
  }
  if(o.t==='filter')s=shadow(26,13,15)+art('filter',x-28,y-32,56,59,o.v==='moving'?'moving-filter':'');
@@ -515,7 +515,7 @@ function fieldStatus(){
  $('farm-hint').textContent=!b.pump?'Start with a tank, pipe, clay filter and a lettuce bed in a square. Add a solar panel anywhere.':
  !b.pumpOn?(b.darkness?sim.nightPumpWarning(b).hint+' No fish are lost.':'Add solar or reduce the load to restart the pump.'):
  !water.wet.size?'Complete the return path: tank, pipe, filter and bed must form a closed loop.':
- localFault?.load>localFault?.room?'One loop has more fish waste than its filters can process. Upgrade filtration on its closed return path or switch fish.':
+ localFault?.load>localFault?.room?'One loop has more fish waste than its filters can process. Upgrade filtration on its closed return path or reduce stocking in the tank inspector.':
  localFault?'One loop is short on nutrients. Use fewer beds or choose fish and filters that supply more.':
  dryTank||dryBed||dryFilter?'Some '+new Intl.ListFormat('en',{style:'long',type:'conjunction'}).format([dryTank?(dryBed||dryFilter?'tanks':'fish tanks'):'',dryBed?'beds':'',dryFilter?'filters':''].filter(Boolean))+' are not connected to a closed filtered return loop.':
  'The loop is balanced. Advance time to grow crops and charge batteries during daylight.';
@@ -559,8 +559,19 @@ function detail(){renderInspectShortcut();const o=board[selected];const box=$('o
   const water=loops(board),budget=sim.budget(board,water,farm,habitats.steward),link=budget.tileStats.get(selected);
   info.push(...sim.loopConditions(link,budget.pumpOn));
   if(link)info.push('Loop: '+link.load+' waste / '+link.room+' capacity; '+link.feed+' nutrients delivered / '+link.need+' needed');
+  if(o.t==='tank')info.push((sim.stockDensity(o)===.5?'Light':'Standard')+' stocking · '+sim.tankWaste(o)+' actual waste units/day. Pump demand unchanged.');
   if(o.t==='bed'){const light=sim.cropLight(board,selected,budget.darkness,budget.lampsOn);info.push(light.label+' · '+Math.round(light.factor*100)+'% light-related growth rate.');}
  }box.append(listStats(info,'inspect-stats'));}
+ if(mode==='steward'&&o?.t==='tank'){
+  const i=selected,light=sim.stockDensity(o)===.5;
+  const b=document.createElement('button');b.type='button';b.className='crop';b.textContent=light?'Return to standard stocking':'Reduce to light stocking';
+  b.onclick=()=>{
+   if(board[i]!==o||mode!=='steward')return;
+   const restoreFocus=document.activeElement===b;const next=board.slice();next[i]={...o,stock:light?'standard':'light'};
+   commit(next,light?'Stocking returned to standard.':'Light stocking reduces waste and nutrient supply. Fish move to the nursery; none are lost.');
+   if(restoreFocus)box.querySelector('button.crop')?.focus({preventScroll:true});
+  };box.append(b);
+ }
  if(o?.t==='bed'){
   const p=document.createElement('p');p.className='crop';p.textContent=cropStatus(o.g);box.append(p);
   if(o.g>=1){
