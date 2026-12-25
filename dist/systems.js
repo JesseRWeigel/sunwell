@@ -80,6 +80,8 @@ function cropLight(board,position,darkness,lampsOn){
 }
 const sum=(list,fn)=>list.reduce((n,i)=>n+fn(i),0);
 const r=o=>rules[o.t][o.v];
+const stockDensity=o=>o?.stock==='light'?.5:1;
+const tankWaste=o=>r(o).waste*stockDensity(o);
 function budget(board,water,state,habitat='mountain'){
  const items=board.filter(Boolean), habitatRules=habitats[habitat];
  const capacity=sum(items.filter(o=>o.t==='battery'),o=>r(o).wh);
@@ -95,7 +97,7 @@ function budget(board,water,state,habitat='mountain'){
  let waste=0,filter=0,nutrients=0,crops=0;
  for(const group of water.groups){
    const tanks=group.filter(i=>board[i].t==='tank'), beds=group.filter(i=>board[i].t==='bed');
-   const load=sum(tanks,i=>r(board[i]).waste);
+   const load=sum(tanks,i=>tankWaste(board[i]));
    const room=sum(group.filter(i=>board[i].t==='filter'),i=>r(board[i]).capacity);
    const need=sum(beds,i=>r(board[i]).need);
    const feed=pumpOn?Math.min(load,room):0;
@@ -181,14 +183,14 @@ function loopConditions(link,pumpOn){
  if(!link)return ['No filtered return loop. Connect the tank, pipe, filter and bed in a square.'];
  if(!pumpOn)return ['Loop is closed, but the pump is off. Check solar power or stored energy.'];
  const conditions=[];
- if(link.load>link.room)conditions.push('Fish waste exceeds this loop’s filter capacity. Upgrade filtration on the closed return path or choose lower-waste fish.');
+ if(link.load>link.room)conditions.push('Fish waste exceeds this loop’s filter capacity. Upgrade filtration on the closed return path or reduce stocking.');
  if(link.feed<link.need)conditions.push('Not enough nutrients for these crops. Reduce demand or improve nutrient supply.');
  if(link.temperature<1)conditions.push('This habitat’s water temperature slows crop growth in this loop.');
  return conditions.length?conditions:['Balanced loop.'];
 }
 function stats(t,v,habitat='mountain'){
  const a=rules[t][v];
- if(t==='tank')return [a.waste+' waste units/day',a.watts+' W pump', 'Up to '+Math.floor(a.waste/3)+' lettuce beds with matching filtration',a.kind,habitats[habitat].temperatures[v]===1?'Suited to this habitat':'20% slower crops in this habitat'];
+ if(t==='tank')return [a.waste+' waste units/day at standard stock',a.watts+' W pump', 'Up to '+Math.floor(a.waste/3)+' lettuce beds at standard stock and matching filtration',a.kind,habitats[habitat].temperatures[v]===1?'Suited to this habitat':'20% slower crops in this habitat'];
  if(t==='filter')return [a.capacity+' waste units/day capacity',a.watts+' W draw'];
  if(t==='bed')return [a.need+' nutrient units/day',Math.ceil(1/a.growth*6)+' powered hours to mature in ideal conditions'];
  if(t==='solar')return [a.watts+' W rated',Math.round(a.watts*habitats[habitat].sun)+' W in this habitat by day','0 W at night'];
@@ -196,7 +198,7 @@ function stats(t,v,habitat='mountain'){
  if(t==='lamp')return [a.watts+' W at night','Supports beds within 2 tile steps at night','Pump gets power first'];
  return ['0 W draw','Same flow as the other finishes'];
 }
-const api={rules,habitats,milestones,fresh,readSeedBank,seedAvailability,plantCrop,seedBankSummary,readCropJournal,recordCrop,cropJournalSummary,atNight,cropLight,budget,advance,overnightOutlook,stats,loopConditions,nightPumpWarning,powerSummary};
+const api={rules,habitats,milestones,fresh,readSeedBank,tankWaste,stockDensity,seedAvailability,plantCrop,seedBankSummary,readCropJournal,recordCrop,cropJournalSummary,atNight,cropLight,budget,advance,overnightOutlook,stats,loopConditions,nightPumpWarning,powerSummary};
 if(typeof module!=='undefined')module.exports=api;
 else root.sunwellSystems=api;
 })(globalThis);
