@@ -313,3 +313,24 @@ test('nursery starts and collectible seed packets allow recovery and expansion w
  assert.deepEqual(s.readSeedBank({lettuce:2,basil:-1,tomato:2.5,flower:'1',invalid:7}),{lettuce:2});
  assert.match(s.seedBankSummary(seeds),/Lettuce: 1/);
 });
+
+test('supplemental lights make an actual local night growth difference with pump priority',()=>{
+ const a=make({battery:true}),state={...s.fresh(),hour:18,charge:280};
+ const project=(board,charge=280,hour=18)=>s.advance(board,g.loops(board),{...state,charge,hour},'mountain',1);
+ assert.ok(Math.abs(project(a).layout[17].g-.025)<1e-9);
+ a[24]=g.item('lamp','amber'); // two tile steps
+ assert.ok(Math.abs(project(a).layout[17].g-.05)<1e-9);
+ assert.equal(project(a).next.charge,254);
+ a[25]=g.item('lamp','jade');
+ assert.ok(Math.abs(project(a).layout[17].g-.05)<1e-9);
+ assert.equal(project(a).next.charge,248);
+ assert.ok(Math.abs(project(a,20).layout[17].g-.025)<1e-9);
+ assert.equal(project(a,20).next.charge,0);
+ assert.equal(project(a,19).layout[17].g,0);
+ a[24]=null;a[25]=null;a[39]=g.item('lamp','amber');
+ assert.ok(Math.abs(project(a).layout[17].g-.025)<1e-9);
+ assert.ok(Math.abs(project(a,280,8).layout[17].g-.05)<1e-9);
+ const wrap=Array(40).fill(null);wrap[7]=g.item('lamp','amber');
+ assert.equal(s.cropLight(wrap,8,true,true).factor,.5);
+ assert.equal(s.cropLight(wrap,15,true,true).factor,1);
+});
