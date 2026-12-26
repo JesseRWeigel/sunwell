@@ -56,3 +56,34 @@ test('Stewardship refreshes both feedback surfaces when tile inspection or remov
  assert.deepEqual(inspect({mode:'steward'}),['This space is ready to build.','This space is ready to build.']);
  assert.deepEqual(inspect({mode:'steward',tool:'erase'}),['Already empty.','Already empty.']);
 });
+
+const refreshHandler=source.slice(source.indexOf('function refresh(){'),source.indexOf('function pick('));
+const lockedHandler=source.slice(source.indexOf('const locked='),source.indexOf('function listStats('));
+function refreshAfterUndo(mode,tool,variant,achieved){
+ const snapshots=[];
+ const scope={mode,tool,variant,farm:{hour:8,achieved},previewTile:9,board:[],showcase:false,habitats:{creative:'mountain',steward:'mountain'},light:0,
+  sim:require('../dist/systems.js'),soundtrack:{setHabitat(){}},svg(){snapshots.push([scope.tool,scope.variant,scope.previewTile])},toolUI(){},detail(){},fieldStatus(){},$:()=>({}),undo:[],window:{}};
+ vm.runInNewContext(lockedHandler+refreshHandler+'\nrefresh();',scope);
+ return snapshots[0];
+}
+test('undoing an unlock disarms a now-unavailable tool before the next redraw',()=>{
+ assert.deepEqual(refreshAfterUndo('steward','filter','moving',{}),['inspect','',null]);
+ assert.deepEqual(refreshAfterUndo('steward','tank','tilapia',{}),['inspect','',null]);
+ assert.deepEqual(refreshAfterUndo('steward','filter','moving',{loop:true}),['filter','moving',9]);
+ assert.deepEqual(refreshAfterUndo('steward','pipe','copper',{}),['pipe','copper',9]);
+ assert.deepEqual(refreshAfterUndo('creative','filter','moving',{}),['filter','moving',9]);
+});
+const undoHandler=source.slice(source.indexOf("$('undo').onclick"),source.indexOf("$('grow').onclick"));
+test('undo restores the milestone, switches to Inspect and explains the change',()=>{
+ const sim=require('../dist/systems.js'), base=sim.fresh(), before=Array(40).fill(null), after=before.slice();
+ after[13]={t:'solar',v:'silicon',g:0};
+ const button={}, feedback=[];
+ const scope={mode:'steward',tool:'filter',variant:'moving',farm:{...base,achieved:{loop:true}},previewTile:13,board:after,
+  undo:[{board:before,farm:base}],sim,showcase:false,habitats:{steward:'mountain'},light:0,
+  soundtrack:{setHabitat(){}},svg(){},toolUI(){},detail(){},fieldStatus(){},
+  $:()=>button,window:{},save(){},notice(msg){feedback.push(msg)},document:{activeElement:{}},S:{}};
+ vm.runInNewContext(lockedHandler+refreshHandler+undoHandler+'\n$("undo").onclick();',scope);
+ assert.equal(scope.farm,base);assert.equal(scope.board,before);
+ assert.equal(scope.tool,'inspect');assert.equal(scope.variant,'');
+ assert.match(feedback[0],/locked again/);assert.equal(button.disabled,true);
+});
