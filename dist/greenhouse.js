@@ -594,7 +594,14 @@ function detail(){renderInspectShortcut();const o=board[selected];const box=$('o
   }
  }
 }
-function refresh(){soundtrack.setHabitat(showcase?'mountain':habitats[mode]);if(mode==='steward'&&!showcase)light=(farm.hour-6)*Math.PI/12;svg();toolUI();detail();fieldStatus();$('undo').disabled=!undo.length;window.sunwellTutorial?.render({board,powered:energy(board)>0,wet:loops(board).wet,tool});}
+function refresh(){
+ // Undo can restore progression from before an unlock, leaving a newly locked
+ // tool selected. Disarm it before the board and workbench redraw.
+ const relocked=!!locked(tool,variant);
+ if(relocked){tool='inspect';variant='';previewTile=null;}
+ soundtrack.setHabitat(showcase?'mountain':habitats[mode]);if(mode==='steward'&&!showcase)light=(farm.hour-6)*Math.PI/12;svg();toolUI();detail();fieldStatus();$('undo').disabled=!undo.length;window.sunwellTutorial?.render({board,powered:energy(board)>0,wet:loops(board).wet,tool});
+ return relocked;
+}
 function pick(i,keyboard){if(watch)return;if(window.sunwellTutorial?.allowPlacement(i,tool)===false)return;
  const hadTileFocus=document.activeElement===S.querySelector('[data-tile="'+i+'"]');
  setPreview(null);selected=i;focus=i;const o=board[i];
@@ -644,7 +651,7 @@ $('undo').onclick=()=>{
  if(!undo.length)return;
  const returnToBoard=undo.length===1&&document.activeElement===$('undo');
  ({board,farm}=undo.pop());
- save();refresh();notice('Undid the last change.');
+ save();const relocked=refresh();notice(relocked?'Undid the last change. That part is locked again; choose another tool.':'Undid the last change.');
  // The final undo disables its button; resume at the visible board entry.
  if(returnToBoard)S.querySelector('.tile[tabindex="0"]')?.focus({preventScroll:true});
 };
