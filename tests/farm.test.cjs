@@ -202,6 +202,32 @@ test('Steward reports a disconnected fish tank even when the first loop works',(
  assert.match(render(),/Some filters are not connected/);
 });
 
+test('Steward workbench describes habitat-related growth limits before recommending time advancement',()=>{
+ const fs=require('node:fs'),vm=require('node:vm');
+ const source=fs.readFileSync(require.resolve('../dist/greenhouse.js'),'utf8');
+ const fn=source.slice(source.indexOf('function fieldStatus(){'),source.indexOf('function setMode(next)'));
+ const board=make({fish:'tilapia',filter:'moving'}),nodes=new Map();
+ const $=id=>{
+  if(!nodes.has(id))nodes.set(id,{id,setAttribute(){},removeAttribute(){},classList:{toggle(){}}});
+  return nodes.get(id);
+ };
+ const render=(habitat)=>{
+  vm.runInNewContext(fn+'\nfieldStatus()',{
+   $,mode:'steward',watch:false,board,farm:s.fresh(),advanceHours:6,habitats:{steward:habitat},
+   sim:s,loops:g.loops,describeAdvance:g.describeAdvance,forecast:$('farm-forecast'),
+   document:{body:{classList:{contains:()=>false}},querySelector:()=>$('over')}
+  });
+  return $('farm-hint').textContent;
+ };
+ assert.equal(s.budget(board,g.loops(board),s.fresh(),'mountain').tileStats.get(17).factor,.8);
+ assert.match(render('mountain'),/temperature.*slows.*growth/i);
+ assert.match(render('coast'),/loop is balanced/);
+ board[30]=g.item('tank','goldfish');
+ assert.match(render('mountain'),/not connected/,'an incomplete loop is more actionable');
+ board[30]=null;board[18]=g.item('filter','clay');
+ assert.match(render('mountain'),/more fish waste/,'waste overload takes priority');
+});
+
 test('a compact eastern return still circulates when joined by a branch to dense western plumbing',()=>{
  const board=expandedGreenhouse(5);
  board[29]=g.item('pipe','copper'); // Joins the two systems without closing another return.
