@@ -229,3 +229,27 @@ test('undoing growth resets the completion handoff for the next growth',()=>{
  assert.equal(w.node('grow').disabled,true);
  assert.equal(w.active(),w.node('lessonNext'));
 });
+
+test('starting a guide with a different tank armed selects the promised goldfish, not the stale variant',()=>{
+ const greenhouse=readFileSync(require.resolve('../dist/greenhouse.js'),'utf8');
+ const palette=greenhouse.slice(greenhouse.indexOf('function palette(){'),greenhouse.indexOf('function toolUI(){'));
+ const reset=greenhouse.slice(greenhouse.indexOf(' reset(snapshot,{requireSave=false}={}){'),greenhouse.indexOf(' choose(t){'));
+ const outcome=new Function(`
+  const W=8,H=5,data={tank:{goldfish:['Goldfish'],trout:['Rainbow trout']}},names={tank:'Fish tank'};
+  let board=Array(40).fill(null),tool='tank',variant='trout',previewTile=5,undo=[],selected=5,focus=5,mode='creative';
+  const buttons=new Map(), paletteNode={append:button=>buttons.set(button.dataset.tool,button)};
+  const document={body:{classList:{contains:()=>true}},createElement:()=>({dataset:{},setAttribute(){}})};
+  const $=()=>paletteNode, valid=Array.isArray, write=()=>false, save=()=>{}, storeKey='test',
+   toolUI=()=>{},drawPlacement=()=>{},notice=()=>{};
+  const refresh=()=>buttons.get('tank').onclick();
+  ${palette}
+  palette();
+  const bridge={${reset}};
+  const previous=Array(40).fill(null);
+  const failed=bridge.reset(previous,{requireSave:true});
+  const afterFailure={tool,variant,previewTile};
+  const success=bridge.reset();
+  return {failed,afterFailure,success,tool,variant,previewTile};
+ `)();
+ assert.deepEqual(outcome,{failed:false,afterFailure:{tool:'tank',variant:'trout',previewTile:5},success:true,tool:'tank',variant:'goldfish',previewTile:null});
+});
