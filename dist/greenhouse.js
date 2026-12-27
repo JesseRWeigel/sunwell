@@ -533,6 +533,14 @@ function fieldStatus(){
  localFault?'One loop is short on nutrients. Use fewer beds or choose fish and filters that supply more.':
  dryTank||dryBed||dryFilter?'Some '+new Intl.ListFormat('en',{style:'long',type:'conjunction'}).format([dryTank?(dryBed||dryFilter?'tanks':'fish tanks'):'',dryBed?'beds':'',dryFilter?'filters':''].filter(Boolean))+' are not connected to a closed filtered return loop.':
  temperatureLimit?'Water and nutrients are balanced, but this habitat’s temperature slows crop growth in at least one loop. Inspect your fish or consider a different habitat.':
+ !farm.achieved.harvest?(board.some((o,i)=>o?.t==='bed'&&o.g>=1&&water.wet.has(i))?
+ 'The loop is balanced. Inspect a mature bed and choose Harvest to unlock new parts, or Collect seeds to expand.':
+ 'The loop is balanced. Advance time until a crop is mature, then inspect it to harvest.'):
+ !farm.achieved.night?(!b.capacity?
+ 'The loop is balanced. Add a battery anywhere to store daytime solar power for your first overnight milestone.':
+ outlook.powered<outlook.hours?
+ 'The loop is balanced, but the forecast shows a nighttime power shortfall. Try more solar, more storage, or reduce the load.':
+ 'The loop is balanced. Advance time to keep the pump running overnight; a full night from dusk to dawn unlocks new parts.'):
  'The loop is balanced. Advance time to grow crops and charge batteries during daylight.';
  const goals=Object.keys(sim.milestones),next=goals.find(k=>!farm.achieved[k]);
  $('farm-goal').textContent=(goals.filter(k=>farm.achieved[k]).length)+' / 3 milestones · '+(next?sim.milestones[next]:'All parts unlocked');
