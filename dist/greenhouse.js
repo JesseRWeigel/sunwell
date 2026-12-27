@@ -696,7 +696,8 @@ window.sunwellTutorial?.initialize({
   if(mode!=='creative'||(requireSave&&!valid(snapshot)))return false;
   const next=valid(snapshot)?snapshot.slice():Array(W*H).fill(null);
   if(requireSave&&!write(storeKey,next,false))return false;
-  board=next;undo=[];selected=-1;focus=0;
+  // A fresh guide must start with the default part, not the previously armed variant.
+  board=next;undo=[];selected=-1;focus=0;tool='inspect';variant='';previewTile=null;
   if(!requireSave)save();
   refresh();
   return true;
