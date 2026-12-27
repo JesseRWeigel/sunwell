@@ -430,6 +430,19 @@ function focusPlacementBoard(){
  const region=bounds.height<=window.innerHeight?S:target;
  region.scrollIntoView({block:'nearest',inline:'nearest'});
 }
+// Compare storage and generation options against the current farm, without
+// changing its clock, charge, layout, or progression. Power parts are not watery.
+function catalogPowerPreview(t,v){
+ if(mode!=='steward'||!['solar','battery'].includes(t))return [];
+ const empty=board.indexOf(null);
+ if(empty<0)return ['No empty tile: replacing a part may change the power outlook.'];
+ const water=loops(board),habitat=habitats[mode];
+ const before=sim.overnightOutlook(board,water,farm,habitat);
+ if(!before)return [];
+ const candidate=board.slice();candidate[empty]=item(t,v);
+ const after=sim.overnightOutlook(candidate,water,farm,habitat);
+ return ['If added to an empty tile: '+(after.current?'until dawn':'tonight')+' '+before.powered+' → '+after.powered+' of '+after.hours+' hours of circulation · '+after.dawnCharge+' Wh left at dawn.'];
+}
 function openCatalog(t){
  if(!data[t]||field.open)return;
  $('field-title').textContent='Choose '+names[t].toLowerCase();
@@ -437,7 +450,7 @@ function openCatalog(t){
  for(const [v,[label,desc]] of Object.entries(data[t])){
   const card=document.createElement('article'),h=document.createElement('h3'),p=document.createElement('p'),btn=document.createElement('button');
   card.className='part-card';h.textContent=label;p.textContent=desc;
-  card.append(thumbnail(t,v),h,p,listStats(sim.stats(t,v,habitats[mode])));
+  card.append(thumbnail(t,v),h,p,listStats([...sim.stats(t,v,habitats[mode]),...catalogPowerPreview(t,v)]));
   const reason=sim.rules[t][v].unlock;
   if(locked(t,v)){
    const tip=document.createElement('p');tip.className='unlock';tip.textContent='Unlock: '+sim.milestones[reason]+'.';card.append(tip);
