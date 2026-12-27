@@ -401,3 +401,41 @@ test('advance feedback distinguishes mature beds from immature beds outside a wo
  assert.equal(mixed.layout[38].g,0);
  assert.match(mixed.message,/Connected crops grew.*immature.*not connected/i);
 });
+
+test('Steward crop inspector previews this bed’s next six hours using the same farm clock and power budget',()=>{
+ const fs=require('node:fs'),vm=require('node:vm');
+ const src=fs.readFileSync(require.resolve('../dist/greenhouse.js'),'utf8');
+ const fn=src.slice(src.indexOf('function detail(){'),src.indexOf('function refresh(){'));
+ const board=make({battery:true});
+ board[17].g=.5;
+ const farm={...s.fresh(),hour:18,charge:120};
+ const before=structuredClone({board,farm});
+ const nodes=new Map();
+ const $=id=>{
+  if(!nodes.has(id))nodes.set(id,{querySelectorAll:()=>[],append(){}});
+  return nodes.get(id);
+ };
+ let info;
+ const inspect=(habitat='mountain',mode='steward',selected=17)=>{
+  info=null;
+  vm.runInNewContext(fn+'\ndetail()',{
+   $,board,farm,mode,selected,habitats:{steward:habitat,creative:habitat},sim:s,loops:g.loops,energy:g.energy,
+   advanceHours:6,cropStatus:g.cropStatus,watery:o=>['tank','pipe','filter','bed'].includes(o.t),
+   renderInspectShortcut(){},data:{bed:{lettuce:['Lettuce','Quick greens']}},
+   listStats:lines=>{info=Array.from(lines);return {};},
+   document:{createElement:()=>({})}
+  });
+  return info;
+ };
+ assert.match(inspect().join(' '),/Next 6 hours: 50% grown → 65% grown/);
+ assert.deepEqual({board,farm},before);
+ board[24]=g.item('lamp','amber');
+ assert.match(inspect().join(' '),/Next 6 hours: 50% grown → 70% grown/); // four lit hours; remaining charge cannot run the pump
+ farm.charge=19;
+ assert.match(inspect().join(' '),/Next 6 hours: no growth/);
+ farm.charge=280;board[17].g=.95;
+ assert.match(inspect().join(' '),/Next 6 hours: ready to harvest/);
+ board[10]=null;
+ assert.match(inspect().join(' '),/Next 6 hours: no growth/);
+ assert.doesNotMatch(inspect('mountain','creative').join(' '),/Next 6 hours/);
+});
