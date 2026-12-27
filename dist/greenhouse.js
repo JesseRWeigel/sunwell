@@ -503,6 +503,7 @@ function fieldStatus(){
    outlook.powered+' of '+outlook.hours+' hours of circulation · '+outlook.dawnCharge+' Wh left at dawn.'+
    (outlook.powered<outlook.hours?' Try adding daytime charging or storage, or reducing the load.':'');
  const localFault=[...b.tileStats.values()].find(o=>o.load>o.room||o.need>o.feed);
+ const temperatureLimit=[...b.tileStats.values()].some(o=>o.temperature<1);
  const dryTank=board.some((o,i)=>o?.t==='tank'&&!water.wet.has(i));
  const dryFilter=board.some((o,i)=>o?.t==='filter'&&!water.wet.has(i));
  const dryBed=board.some((o,i)=>o?.t==='bed'&&!water.wet.has(i));
@@ -518,6 +519,7 @@ function fieldStatus(){
  localFault?.load>localFault?.room?'One loop has more fish waste than its filters can process. Upgrade filtration on its closed return path or reduce stocking in the tank inspector.':
  localFault?'One loop is short on nutrients. Use fewer beds or choose fish and filters that supply more.':
  dryTank||dryBed||dryFilter?'Some '+new Intl.ListFormat('en',{style:'long',type:'conjunction'}).format([dryTank?(dryBed||dryFilter?'tanks':'fish tanks'):'',dryBed?'beds':'',dryFilter?'filters':''].filter(Boolean))+' are not connected to a closed filtered return loop.':
+ temperatureLimit?'Water and nutrients are balanced, but this habitat’s temperature slows crop growth in at least one loop. Inspect your fish or consider a different habitat.':
  'The loop is balanced. Advance time to grow crops and charge batteries during daylight.';
  const goals=Object.keys(sim.milestones),next=goals.find(k=>!farm.achieved[k]);
  $('farm-goal').textContent=(goals.filter(k=>farm.achieved[k]).length)+' / 3 milestones · '+(next?sim.milestones[next]:'All parts unlocked');
