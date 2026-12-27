@@ -575,7 +575,18 @@ function detail(){renderInspectShortcut();const o=board[selected];const box=$('o
   info.push(...sim.loopConditions(link,budget.pumpOn));
   if(link)info.push('Loop: '+link.load+' waste / '+link.room+' capacity; '+link.feed+' nutrients delivered / '+link.need+' needed');
   if(o.t==='tank')info.push((sim.stockDensity(o)===.5?'Light':'Standard')+' stocking · '+sim.tankWaste(o)+' actual waste units/day. Pump demand unchanged.');
-  if(o.t==='bed'){const light=sim.cropLight(board,selected,budget.darkness,budget.lampsOn);info.push(light.label+' · '+Math.round(light.factor*100)+'% light-related growth rate.');}
+  if(o.t==='bed'){
+   const light=sim.cropLight(board,selected,budget.darkness,budget.lampsOn);
+   info.push(light.label+' · '+Math.round(light.factor*100)+'% light-related growth rate.');
+   if(o.g<1){
+    // Use the same simulation as Advance time, including darkness and any
+    // battery depletion mid-step, rather than multiplying the current rate.
+    const projected=sim.advance(board,water,farm,habitats.steward,advanceHours).layout[selected].g;
+    const before=cropStatus(o.g),after=cropStatus(projected);
+    const outcome=projected>=1?'ready to harvest':projected===o.g?'no growth':before===after?'slight growth (still '+after+')':before+' → '+after;
+    info.push('Next '+advanceHours+' hours: '+outcome+'.');
+   }
+  }
  }box.append(listStats(info,'inspect-stats'));}
  if(mode==='steward'&&o?.t==='tank'){
   const i=selected,light=sim.stockDensity(o)===.5;
