@@ -439,3 +439,39 @@ test('Steward crop inspector previews this bed’s next six hours using the same
  assert.match(inspect().join(' '),/Next 6 hours: no growth/);
  assert.doesNotMatch(inspect('mountain','creative').join(' '),/Next 6 hours/);
 });
+
+test('balanced Stewardship guidance teaches harvesting and the next overnight milestone',()=>{
+ const fs=require('node:fs'),vm=require('node:vm');
+ const source=fs.readFileSync(require.resolve('../dist/greenhouse.js'),'utf8');
+ const fn=source.slice(source.indexOf('function fieldStatus(){'),source.indexOf('function setMode(next)'));
+ const board=make(),nodes=new Map();
+ const $=id=>{
+  if(!nodes.has(id))nodes.set(id,{id,setAttribute(){},removeAttribute(){},classList:{toggle(){}}});
+  return nodes.get(id);
+ };
+ const render=(farm)=>{
+  vm.runInNewContext(fn+'\nfieldStatus()',{
+   $,mode:'steward',watch:false,board,farm,advanceHours:6,habitats:{steward:'mountain'},
+   sim:s,loops:g.loops,describeAdvance:g.describeAdvance,forecast:$('farm-forecast'),
+   document:{body:{classList:{contains:()=>false}},querySelector:()=>$('over')}
+  });
+  return $('farm-hint').textContent;
+ };
+ const fresh={...s.fresh(),achieved:{loop:true}};
+ assert.match(render(fresh),/advance time.*mature/i);
+ board[17].g=1;
+ assert.match(render(fresh),/inspect.*harvest.*seed/i);
+ const harvested={...fresh,achieved:{loop:true,harvest:true}};
+ board[17].g=0;
+ assert.match(render(harvested),/add.*battery/i);
+ board[14]=g.item('battery','starter');
+ assert.match(render(harvested),/advance time.*overnight/i);
+ board[13]=g.item('solar','glass');
+ board[15]=g.item('tank','goldfish');
+ // An actual disconnected tank is more pressing than milestone advice.
+ assert.match(render(harvested),/not connected/i);
+ board[15]=null;
+ board[24]=g.item('lamp','amber');board[25]=g.item('lamp','jade');
+ assert.match(render(harvested),/more storage|reduce.*load|more solar/i);
+ assert.match(render({...harvested,achieved:{loop:true,harvest:true,night:true}}),/loop is balanced/i);
+});
