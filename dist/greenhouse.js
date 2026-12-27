@@ -659,8 +659,11 @@ $('undo').onclick=()=>{
 };
 $('grow').onclick=()=>{
  if(mode==='steward'){
-  const next=sim.advance(board,loops(board),farm,habitats.steward,advanceHours);
-  commit(next.layout,next.grown?'Time passed. Connected crops grew.':next.stalled?'Time passed. Check pump power and the return loop.':'Time passed. No crops needed growth.',next.next);return;
+  const water=loops(board),next=sim.advance(board,water,farm,habitats.steward,advanceHours);
+  const dry=board.filter((o,i)=>o?.t==='bed'&&o.g<1&&!water.wet.has(i)).length;
+  const message=next.grown?'Time passed. Connected crops grew.':next.stalled?'Time passed. Check pump power and the return loop.':dry?'Time passed.':'Time passed. No crops needed growth.';
+  const warning=dry===1?' An immature bed is not connected to a filtered return loop.':dry?' '+dry+' immature beds are not connected to filtered return loops.':'';
+  commit(next.layout,message+warning,next.next);return;
  }
  const a=mature(board,habitats.creative);if(a.every((o,i)=>o===board[i])){$('notice').textContent='No bed needs time right now. Connect a closed, powered loop or plant something new.';return;}commit(a,'Time passed gently. Connected plants grew.');};
 const viewToggle=$('showcase');

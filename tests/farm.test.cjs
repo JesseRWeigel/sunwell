@@ -375,3 +375,29 @@ test('light stocking can relieve overload but lowers crop nutrient supply, with 
  assert.equal(s.budget(a,g.loops(a),state).tileStats.get(17).factor,8/12);
  assert.equal(s.stockDensity({stock:'bogus'}),1);
 });
+
+test('advance feedback distinguishes mature beds from immature beds outside a working loop',()=>{
+ const fs=require('node:fs'),vm=require('node:vm');
+ const src=fs.readFileSync(require.resolve('../dist/greenhouse.js'),'utf8');
+ const handler=src.slice(src.indexOf("$('grow').onclick"),src.indexOf('const viewToggle='));
+ const board=make(),grow={};
+ let result;
+ const run=()=>{
+  vm.runInNewContext(handler+'\n$("grow").onclick();',{
+   $:()=>grow, mode:'steward',board,farm:s.fresh(),habitats:{steward:'mountain'},advanceHours:6,sim:s,loops:g.loops,
+   commit:(layout,message,next)=>{result={layout,message,next};}
+  });
+  return result;
+ };
+ board[17].g=1;
+ assert.match(run().message,/No crops needed growth/);
+ board[38]=g.item('bed','lettuce');
+ const blocked=run();
+ assert.equal(blocked.layout[38].g,0);
+ assert.match(blocked.message,/immature.*not connected/i);
+ board[17].g=0;
+ const mixed=run();
+ assert.ok(mixed.layout[17].g>0);
+ assert.equal(mixed.layout[38].g,0);
+ assert.match(mixed.message,/Connected crops grew.*immature.*not connected/i);
+});
