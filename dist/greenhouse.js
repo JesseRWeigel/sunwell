@@ -558,12 +558,26 @@ $('creative').onclick=()=>setMode('creative');
 $('steward').onclick=()=>setMode('steward');
 $('habitat').onclick=()=>{
  $('field-title').textContent='Choose a habitat';$('field-cards').replaceChildren();
+ const water=mode==='steward'?loops(board):null;
  for(const [k,h] of Object.entries(sim.habitats)){
   const card=document.createElement('article'), head=document.createElement('h3'),desc=document.createElement('p'),btn=document.createElement('button');
   card.className='part-card';head.textContent=h.name;desc.textContent=h.summary;
   btn.type='button';btn.textContent=k===habitats[mode]?'Current habitat':'Move here';
   btn.onclick=()=>{habitats[mode]=k;saveSettings();field.close();refresh();notice('Moved to '+h.name+'. Your layout stayed with you.');};
-  card.append(head,desc,btn);$('field-cards').append(card);
+  card.append(head,desc);
+  if(water){
+   // Compare the existing layout under each habitat, before moving it.
+   const daytime=sim.budget(board,water,{...farm,hour:8},k);
+   const lines=['Daytime solar: '+daytime.solar+' W with your current panels.'];
+   if(water.wet.size){
+    const slowed=[...daytime.tileStats].filter(([i,s])=>board[i].t==='bed'&&s.temperature<1).length;
+    lines.push(slowed?slowed+' connected bed'+(slowed===1?'':'s')+' slowed by water temperature.':'No connected beds slowed by water temperature.');
+    const outlook=sim.overnightOutlook(board,water,farm,k);
+    lines.push((outlook.current?'Until dawn: ':'Tonight: ')+outlook.powered+' of '+outlook.hours+' hours of circulation · '+outlook.dawnCharge+' Wh left at dawn.');
+   }
+   card.append(listStats(lines));
+  }
+  card.append(btn);$('field-cards').append(card);
  }
  field.showModal();
 };

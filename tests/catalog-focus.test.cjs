@@ -53,3 +53,33 @@ test('Stewardship power cards forecast actual connected-loop circulation before 
  board[10]=null;
  assert.doesNotMatch(catalog('battery',board,farm)[0].join(' '),/If added/);
 });
+
+function habitatCards(board,farm,mode='steward',habitat='mountain'){
+ const fake=()=>({children:[],append(...nodes){this.children.push(...nodes);},replaceChildren(){this.children=[];}});
+ const nodes={'field-title':fake(),'field-cards':fake(),'habitat':fake()},field={open:false,showModal(){this.open=true;}};
+ const context={sim,board,farm,mode,habitats:{[mode]:habitat},loops:g.loops,field,
+  $:id=>nodes[id],document:{createElement:fake},listStats:lines=>Array.from(lines)};
+ const start=source.indexOf("$('habitat').onclick=");
+ vm.runInNewContext(source.slice(start,source.indexOf('function renderInspectShortcut(){'))+"\n$('habitat').onclick();",context);
+ assert.equal(field.open,true);
+ return nodes['field-cards'].children.map(card=>card.children);
+}
+test('habitat chooser previews the current farm before the player moves it',()=>{
+ const board=Array(40).fill(null);
+ for(const [i,t,v] of [[9,'tank','tilapia'],[10,'pipe','copper'],[17,'bed','lettuce'],[18,'filter','moving'],[13,'solar','silicon'],[14,'battery','starter']])board[i]=g.item(t,v);
+ const farm={...sim.fresh(),hour:17},before=structuredClone({board,farm});
+ const [mountain,coast]=habitatCards(board,farm);
+ assert.match(mountain[2].join(' '),/Daytime solar: 85 W/);
+ assert.match(coast[2].join(' '),/Daytime solar: 100 W/);
+ assert.match(mountain[2].join(' '),/1 connected bed slowed by water temperature/);
+ assert.match(coast[2].join(' '),/No connected beds slowed by water temperature/);
+ for(const [card,k] of [[mountain,'mountain'],[coast,'coast']]){
+  const outlook=sim.overnightOutlook(board,g.loops(board),farm,k);
+  assert.match(card[2].join(' '),new RegExp('Tonight: '+outlook.powered+' of '+outlook.hours+' hours of circulation'));
+ }
+ assert.deepEqual({board,farm},before);
+ assert.equal(habitatCards(board,farm,'creative')[0].length,3);
+ const empty=habitatCards(Array(40).fill(null),farm)[0][2].join(' ');
+ assert.match(empty,/Daytime solar: 0 W/);
+ assert.doesNotMatch(empty,/hours of circulation|water temperature/);
+});
