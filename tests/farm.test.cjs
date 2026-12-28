@@ -466,6 +466,23 @@ test('balanced Stewardship guidance teaches harvesting and the next overnight mi
  assert.match(render(harvested),/add.*battery/i);
  board[14]=g.item('battery','starter');
  assert.match(render(harvested),/advance time.*overnight/i);
+ // At midnight, remaining hours may forecast healthy circulation while the
+ // six elapsed hours were not all powered. This night cannot unlock the part.
+ const interrupted={...harvested,hour:0,charge:280,nightHours:2};
+ render(interrupted);
+ assert.match($('farm-outlook').textContent,/Until dawn: 6 of 6 hours/);
+ assert.match($('farm-goal').textContent,/2 of 6 elapsed night hours powered.*next dusk/i);
+ assert.equal(s.advance(board,g.loops(board),interrupted,'mountain',6).next.achieved.night,undefined);
+ const uninterrupted={...interrupted,nightHours:6};
+ render(uninterrupted);
+ assert.match($('farm-goal').textContent,/6 of 6 elapsed night hours powered/i);
+ assert.doesNotMatch($('farm-goal').textContent,/next dusk/i);
+ assert.equal(s.advance(board,g.loops(board),uninterrupted,'mountain',6).next.achieved.night,true);
+ // At dusk the previous night's counter has not been reset by Advance yet.
+ render({...interrupted,hour:18,nightHours:10});
+ assert.doesNotMatch($('farm-goal').textContent,/10 of|next dusk/i);
+ render({...uninterrupted,achieved:{...uninterrupted.achieved,night:true}});
+ assert.doesNotMatch($('farm-goal').textContent,/elapsed night hours/i);
  board[13]=g.item('solar','glass');
  board[15]=g.item('tank','goldfish');
  // An actual disconnected tank is more pressing than milestone advice.
