@@ -545,7 +545,14 @@ function fieldStatus(){
  'The loop is balanced. Advance time to keep the pump running overnight; a full night from dusk to dawn unlocks new parts.'):
  'The loop is balanced. Advance time to grow crops and charge batteries during daylight.';
  const goals=Object.keys(sim.milestones),next=goals.find(k=>!farm.achieved[k]);
- $('farm-goal').textContent=(goals.filter(k=>farm.achieved[k]).length)+' / 3 milestones · '+(next?sim.milestones[next]:'All parts unlocked');
+ // The outlook forecasts only the remaining hours, not whether earlier
+ // hours this night were powered. Explain why a recovered pump may still
+ // have to wait for the next full night before unlocking new parts.
+ const elapsedNight=farm.hour<6?farm.hour+6:farm.hour>=18?farm.hour-18:0;
+ const poweredNight=next==='night'&&elapsedNight>0?Math.min(elapsedNight,farm.nightHours):0;
+ const nightProgress=next==='night'&&elapsedNight>0?' · '+poweredNight+' of '+elapsedNight+' elapsed night hours powered'+
+   (poweredNight<elapsedNight?'. A full night must start at the next dusk.':'.'):'';
+ $('farm-goal').textContent=(goals.filter(k=>farm.achieved[k]).length)+' / 3 milestones · '+(next?sim.milestones[next]:'All parts unlocked')+nightProgress;
  $('farm-journal').textContent=sim.cropJournalSummary(farm.journal);
  $('farm-seeds').textContent=sim.seedBankSummary(farm);
 }
