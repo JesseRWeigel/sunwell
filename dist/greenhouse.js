@@ -619,7 +619,27 @@ function detail(){renderInspectShortcut();const o=board[selected];const box=$('o
   const water=loops(board),budget=sim.budget(board,water,farm,habitats.steward),link=budget.tileStats.get(selected);
   info.push(...sim.loopConditions(link,budget.pumpOn));
   if(link)info.push('Loop: '+link.load+' waste / '+link.room+' capacity; '+link.feed+' nutrients delivered / '+link.need+' needed');
-  if(o.t==='tank')info.push((sim.stockDensity(o)===.5?'Light':'Standard')+' stocking · '+sim.tankWaste(o)+' actual waste units/day. Pump demand unchanged.');
+  if(o.t==='tank'){
+   const light=sim.stockDensity(o)===.5;
+   info.push((light?'Light':'Standard')+' stocking · '+sim.tankWaste(o)+' actual waste units/day. Pump demand unchanged.');
+   if(link){
+    // Stocking does not change the water topology or electricity demand.
+    // Preview the exact inspector action against the current farm, including
+    // nutrient shortages, filtration overload, light and battery depletion.
+    const alternative=board.slice();alternative[selected]={...o,stock:light?'standard':'light'};
+    const habitat=habitats.steward;
+    const projectedLoop=sim.budget(alternative,water,farm,habitat).tileStats.get(selected);
+    const original=sim.advance(board,water,farm,habitat,advanceHours);
+    const projected=sim.advance(alternative,water,farm,habitat,advanceHours);
+    let more=0,less=0;
+    for(const [i,part] of board.entries())if(part?.t==='bed'){
+     const diff=projected.layout[i].g-original.layout[i].g;
+     if(diff>1e-9)more++;else if(diff< -1e-9)less++;
+    }
+    info.push('If '+(light?'returned to standard':'reduced to light')+' stocking now: '+link.load+' → '+projectedLoop.load+' waste units/day · '+link.feed+' → '+projectedLoop.feed+' nutrients delivered/day.');
+    info.push('Next '+advanceHours+' hours with that change: '+more+' bed'+(more===1?' grows':'s grow')+' more, '+less+(less===1?' grows':' grow')+' less.');
+   }
+  }
   if(o.t==='bed'){
    const light=sim.cropLight(board,selected,budget.darkness,budget.lampsOn);
    info.push(light.label+' · '+Math.round(light.factor*100)+'% light-related growth rate.');
