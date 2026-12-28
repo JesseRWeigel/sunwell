@@ -79,7 +79,7 @@ test('undo restores the milestone, switches to Inspect and explains the change',
  after[13]={t:'solar',v:'silicon',g:0};
  const button={}, feedback=[];
  const scope={mode:'steward',tool:'filter',variant:'moving',farm:{...base,achieved:{loop:true}},previewTile:13,board:after,
-  undo:[{board:before,farm:base}],sim,showcase:false,habitats:{steward:'mountain'},light:0,
+  undo:[{board:before,farm:base,habitat:'mountain'}],sim,showcase:false,habitats:{steward:'mountain'},light:0,
   soundtrack:{setHabitat(){}},svg(){},toolUI(){},detail(){},fieldStatus(){},
   $:()=>button,window:{},save(){},notice(msg){feedback.push(msg)},document:{activeElement:{}},S:{}};
  vm.runInNewContext(lockedHandler+refreshHandler+undoHandler+'\n$("undo").onclick();',scope);
