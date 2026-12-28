@@ -526,3 +526,49 @@ test('Steward lantern inspector compares real next-step crop growth and battery 
  assert.match(inspect(),/280 Wh with it · 280 Wh without/);
  assert.doesNotMatch(inspect(24,'creative'),/Next 6 hours/);
 });
+
+test('Steward tank inspector previews the consequences of stocking changes before committing',()=>{
+ const fs=require('node:fs'),vm=require('node:vm');
+ const src=fs.readFileSync(require.resolve('../dist/greenhouse.js'),'utf8');
+ const fn=src.slice(src.indexOf('function detail(){'),src.indexOf('function refresh(){'));
+ const board=make({fish:'trout',bed:'tomato'}),farm=s.fresh();
+ const inspect=(mode='steward')=>{
+  const children=[];let lines,change;
+  const box={querySelectorAll:()=>[],append(el){children.push(el);}};
+  vm.runInNewContext(fn+'\ndetail()',{
+   $:()=>box,board,farm,mode,selected:9,habitats:{steward:'mountain',creative:'mountain'},sim:s,loops:g.loops,energy:g.energy,
+   advanceHours:6,cropStatus:g.cropStatus,watery:o=>['tank','pipe','filter','bed'].includes(o.t),
+   renderInspectShortcut(){},data:{tank:{trout:['Rainbow trout','Cool-water fish'],goldfish:['Goldfish','Hardy fish']}},
+   listStats:info=>{lines=Array.from(info);return {};},document:{createElement:()=>({}),activeElement:null},
+   commit:(next,msg,nextFarm)=>{change={next,msg,nextFarm};}
+  });
+  return {lines,click:()=>{children.find(el=>el.className==='crop')?.onclick();return change;}};
+ };
+ const original=structuredClone({board,farm});
+ const preview=inspect();
+ assert.match(preview.lines.join(' '),/If reduced to light stocking now: 12 → 6 waste units\/day.*8 → 6 nutrients delivered\/day/);
+ assert.match(preview.lines.join(' '),/Next 6 hours with that change: 1 bed grows more, 0 grow less/);
+ assert.deepEqual({board,farm},original,'preview never changes farm state');
+ const applied=preview.click();
+ assert.equal(applied.next[9].stock,'light');
+ assert.equal(s.budget(applied.next,g.loops(applied.next),farm).tileStats.get(9).load,6);
+ const previousGrowth=s.advance(board,g.loops(board),farm,'mountain',6).layout[17].g;
+ const appliedGrowth=s.advance(applied.next,g.loops(applied.next),farm,'mountain',6).layout[17].g;
+ assert.ok(appliedGrowth>previousGrowth);
+ board[9]=applied.next[9];
+ assert.match(inspect().lines.join(' '),/If returned to standard stocking now: 6 → 12 waste units\/day.*6 → 8 nutrients delivered\/day/);
+ assert.match(inspect().lines.join(' '),/0 beds grow more, 1 grows less/);
+ // A balanced loop can instead lose growth when reducing stocking.
+ board[9]=g.item('tank','goldfish');
+ assert.match(inspect().lines.join(' '),/0 beds grow more, 1 grows less/);
+ board[17].g=1;
+ assert.match(inspect().lines.join(' '),/0 beds grow more, 0 grow less/,'a mature crop stays mature under either stocking level');
+ board[17].g=0;
+ // When the pump is off these are current delivered nutrients, not potential.
+ farm.hour=18;
+ assert.match(inspect().lines.join(' '),/0 → 0 nutrients delivered\/day/);
+ assert.match(inspect().lines.join(' '),/0 beds grow more, 0 grow less/);
+ board[10]=null;
+ assert.doesNotMatch(inspect().lines.join(' '),/nutrients delivered\/day|Next 6 hours with that change/);
+ assert.doesNotMatch(inspect('creative').lines.join(' '),/If reduced|Next 6 hours with that change/);
+});
