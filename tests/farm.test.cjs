@@ -475,3 +475,37 @@ test('balanced Stewardship guidance teaches harvesting and the next overnight mi
  assert.match(render(harvested),/more storage|reduce.*load|more solar/i);
  assert.match(render({...harvested,achieved:{loop:true,harvest:true,night:true}}),/loop is balanced/i);
 });
+
+test('Steward lantern inspector compares real next-step crop growth and battery charge with and without that lantern',()=>{
+ const fs=require('node:fs'),vm=require('node:vm');
+ const src=fs.readFileSync(require.resolve('../dist/greenhouse.js'),'utf8');
+ const fn=src.slice(src.indexOf('function detail(){'),src.indexOf('function refresh(){'));
+ const board=make({battery:true,lamps:1});
+ const farm={...s.fresh(),hour:18,charge:280};
+ let info;
+ const inspect=(selected=24,mode='steward')=>{
+  const node={querySelectorAll:()=>[],append(){}};
+  vm.runInNewContext(fn+'\ndetail()',{
+   $:()=>node,board,farm,mode,selected,habitats:{steward:'mountain',creative:'mountain'},sim:s,loops:g.loops,energy:g.energy,
+   advanceHours:6,cropStatus:g.cropStatus,watery:o=>['tank','pipe','filter','bed'].includes(o.t),
+   renderInspectShortcut(){},data:{lamp:{amber:['Amber lantern','Light'],jade:['Jade lantern','Light']}},
+   listStats:lines=>{info=Array.from(lines);return {};}, document:{createElement:()=>({})}
+  });
+  return info.join(' ');
+ };
+ const before=structuredClone({board,farm});
+ assert.match(inspect(),/Next 6 hours vs\. removing this lantern: 1 bed grows more, 0 grow less/);
+ assert.match(inspect(),/124 Wh with it · 160 Wh without/);
+ assert.deepEqual({board,farm},before);
+ // Doubled coverage cannot benefit the same bed twice, and still consumes charge.
+ board[25]=g.item('lamp','jade');
+ assert.match(inspect(),/0 beds grow more, 0 grow less/);
+ assert.match(inspect(),/88 Wh with it · 124 Wh without/);
+ // This second lantern tips the pump into an outage and hurts the bed.
+ farm.charge=156;
+ assert.match(inspect(),/0 beds grow more, 1 grows less/);
+ farm.hour=8;
+ assert.match(inspect(),/0 beds grow more, 0 grow less/);
+ assert.match(inspect(),/280 Wh with it · 280 Wh without/);
+ assert.doesNotMatch(inspect(24,'creative'),/Next 6 hours/);
+});

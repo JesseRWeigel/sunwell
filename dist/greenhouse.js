@@ -591,7 +591,21 @@ function renderInspectShortcut(){
 $('inspect-shortcut').onclick=()=>{$('infoTitle').focus({preventScroll:true});$('observe').scrollIntoView({block:'start',inline:'nearest'});};
 function detail(){renderInspectShortcut();const o=board[selected];const box=$('observe');box.querySelectorAll('.crop,.inspect-stats').forEach(e=>e.remove());if(selected<0){$('infoTitle').textContent='Your greenhouse';$('info').textContent='Pick a part from the workbench, or inspect a tile.';return;}
  $('infoTitle').textContent=o?data[o.t][o.v][0]:'Empty floor';$('info').textContent=o?data[o.t][o.v][1]:'Pick something from the build palette and place it on this tile.';
- if(o){const info=sim.stats(o.t,o.v,habitats[mode]);if(mode==='creative'&&watery(o)){
+ if(o){const info=sim.stats(o.t,o.v,habitats[mode]);if(mode==='steward'&&o.t==='lamp'){
+  const water=loops(board),habitat=habitats.steward;
+  const without=board.slice();without[selected]=null;
+  // Lanterns do not change water topology. Compare the same six-hour
+  // simulation, including overlap, pump priority and battery depletion.
+  const withLamp=sim.advance(board,water,farm,habitat,advanceHours);
+  const noLamp=sim.advance(without,water,farm,habitat,advanceHours);
+  let more=0,less=0;
+  for(const [i,part] of board.entries())if(part?.t==='bed'){
+   const diff=withLamp.layout[i].g-noLamp.layout[i].g;
+   if(diff>1e-9)more++;else if(diff< -1e-9)less++;
+  }
+  info.push('Next '+advanceHours+' hours vs. removing this lantern: '+more+' bed'+(more===1?' grows':'s grow')+' more, '+less+(less===1?' grows':' grow')+' less.');
+  info.push('Storage after '+advanceHours+' hours: '+Math.round(withLamp.next.charge)+' Wh with it · '+Math.round(noLamp.next.charge)+' Wh without.');
+ }else if(mode==='creative'&&watery(o)){
   const connected=loops(board).wet.has(selected);
   info.push(!connected?'Not part of a filtered return loop.':energy(board)>0?'Water is circulating through this part.':'Return loop connected. Add solar to circulate water.');
  }else if(mode==='steward'&&watery(o)){
