@@ -83,3 +83,45 @@ test('habitat chooser previews the current farm before the player moves it',()=>
  assert.match(empty,/Daytime solar: 0 W/);
  assert.doesNotMatch(empty,/hours of circulation|water temperature/);
 });
+
+test('habitat changes participate in Undo without reverting the preceding build',()=>{
+ for(const mode of ['creative','steward']){
+  const fake=()=>({children:[],append(...nodes){this.children.push(...nodes);},replaceChildren(){this.children=[];}});
+  const nodes={'field-title':fake(),'field-cards':fake(),'habitat':fake(),'undo':fake()},field={open:false,showModal(){this.open=true;},close(){this.open=false;}};
+  const board=Array(40).fill(null);
+  // Three 20 W pumps, one connected loop: a glass panel supplies 51 W
+  // in Mountain and exactly 60 W in Coast.
+  for(const [i,t,v] of [[9,'tank','goldfish'],[10,'pipe','copper'],[17,'bed','lettuce'],[18,'filter','clay'],[4,'tank','goldfish'],[6,'tank','goldfish']])board[i]=g.item(t,v);
+  const next=board.slice();next[13]=g.item('solar','glass');
+  const farm=sim.fresh(), saved=[],other=mode==='creative'?'steward':'creative';
+  const c=vm.createContext({sim,board,next,farm,mode,habitats:{[mode]:'mountain',[other]:'coast'},loops:g.loops,field,undo:[],
+   $:id=>nodes[id],document:{createElement:fake,activeElement:null},listStats:lines=>Array.from(lines),
+   save(){saved.push({board:c.board,habitats:{...c.habitats}})},saveSettings(){saved.push({habitats:{...c.habitats}})},
+   refresh(){nodes.undo.disabled=c.undo.length===0;return false;},notice(){}});
+  const commit=source.slice(source.indexOf('const commit='),source.indexOf('const center='));
+  const chooser=source.slice(source.indexOf("$('habitat').onclick="),source.indexOf('function renderInspectShortcut(){'));
+  const undoHandler=source.slice(source.indexOf("$('undo').onclick"),source.indexOf("$('grow').onclick"));
+  vm.runInContext(commit+chooser+undoHandler+'\ncommit(next,"Placed a panel");',c);
+  const beforeMove=c.farm;
+  assert.ok(!beforeMove.achieved.loop);
+  nodes.habitat.onclick();
+  nodes['field-cards'].children[1].children.at(-1).onclick();
+  assert.equal(c.habitats[mode],'coast');
+  assert.equal(c.undo.length,2,'moving habitat must become the latest undoable change');
+  assert.equal(c.board,next);
+  assert.equal(c.farm.hour,farm.hour);
+  if(mode==='steward')assert.equal(c.farm.achieved.loop,true,'moving to better solar unlocks the powered-loop milestone');
+  nodes.habitat.onclick();
+  nodes['field-cards'].children[1].children.at(-1).onclick();
+  assert.equal(c.undo.length,2,'selecting the current habitat is not a change');
+  nodes.undo.onclick();
+  assert.equal(c.habitats[mode],'mountain');
+  assert.equal(c.habitats[other],'coast');
+  assert.equal(c.board,next,'Undo must not remove the previous build');
+  assert.equal(c.farm,beforeMove);
+  assert.equal(saved.at(-1).habitats[mode],'mountain');
+  nodes.undo.onclick();
+  assert.equal(c.board,board);
+  assert.equal(nodes.undo.disabled,true);
+ }
+});

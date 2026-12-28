@@ -136,15 +136,17 @@ loadMode();
 const save=()=>{if(mode==='creative')write(storeKey,board);else write(settingsKey+'-farm',{board,farm});};
 const saveSettings=()=>write(settingsKey,{mode,habitats,paused});
 const notice=msg=>{$('notice').textContent=msg;$('farm-notice').textContent=mode==='steward'?msg:'';};
-const commit=(next,msg,nextFarm=farm)=>{
- undo.push({board,farm});if(undo.length>50)undo.shift();
+const commit=(next,msg,nextFarm=farm,nextHabitat=habitats[mode])=>{
+ const habitatChanged=nextHabitat!==habitats[mode];
+ undo.push({board,farm,habitat:habitats[mode]});if(undo.length>50)undo.shift();
+ habitats[mode]=nextHabitat;
  const water=loops(next);
  if(mode==='steward'){
   const b=sim.budget(next,water,nextFarm,habitats.steward);
   nextFarm={...nextFarm,charge:b.charge,
    achieved:{...nextFarm.achieved,loop:!!nextFarm.achieved.loop||(b.pumpOn&&water.wet.size>0)}};
  }
- board=next;farm=nextFarm;save();refresh();notice(msg);
+ board=next;farm=nextFarm;save();if(habitatChanged)saveSettings();refresh();notice(msg);
 };
 const center=i=>[X+(i%W+.5)*C,Y+(Math.floor(i/W)+.5)*R];const rect=(x,y,w,h,r,fill,stroke='none')=>'<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="'+r+'" fill="'+fill+'" stroke="'+stroke+'"/>';
 const ellipse=(x,y,rx,ry,c,attr='')=>'<ellipse cx="'+x+'" cy="'+y+'" rx="'+rx+'" ry="'+ry+'" fill="'+c+'" '+attr+'/>';
@@ -563,7 +565,7 @@ $('habitat').onclick=()=>{
   const card=document.createElement('article'), head=document.createElement('h3'),desc=document.createElement('p'),btn=document.createElement('button');
   card.className='part-card';head.textContent=h.name;desc.textContent=h.summary;
   btn.type='button';btn.textContent=k===habitats[mode]?'Current habitat':'Move here';
-  btn.onclick=()=>{habitats[mode]=k;saveSettings();field.close();refresh();notice('Moved to '+h.name+'. Your layout stayed with you.');};
+  btn.onclick=()=>{field.close();if(k!==habitats[mode])commit(board,'Moved to '+h.name+'. Your layout stayed with you; Undo returns you to the earlier habitat.',farm,k);};
   card.append(head,desc);
   if(water){
    // Compare the existing layout under each habitat, before moving it.
@@ -698,8 +700,11 @@ $('variant').onclick=()=>openCatalog(tool);
 $('undo').onclick=()=>{
  if(!undo.length)return;
  const returnToBoard=undo.length===1&&document.activeElement===$('undo');
- ({board,farm}=undo.pop());
- save();const relocked=refresh();notice(relocked?'Undid the last change. That part is locked again; choose another tool.':'Undid the last change.');
+ const previous=undo.pop(),habitatChanged=habitats[mode]!==previous.habitat;
+ ({board,farm}=previous);
+ habitats[mode]=previous.habitat;
+ save();if(habitatChanged)saveSettings();
+ const relocked=refresh();notice(relocked?'Undid the last change. That part is locked again; choose another tool.':habitatChanged?'Returned to '+sim.habitats[habitats[mode]].name+'.':'Undid the last change.');
  // The final undo disables its button; resume at the visible board entry.
  if(returnToBoard)S.querySelector('.tile[tabindex="0"]')?.focus({preventScroll:true});
 };
