@@ -6,6 +6,12 @@ const names={inspect:'Inspect',tank:'Fish tank',pipe:'Pipe',filter:'Biofilter',b
 const data={tank:{goldfish:['Goldfish','Hardy ornamental fish. A forgiving first tank.','#f5a556'],tilapia:['Tilapia','Warm-water fish. Crops grow faster in the coastal greenhouse.','#dccab0'],trout:['Rainbow trout','Cool-water fish that like strong flow. A compact biofilter helps this demo’s trout loop thrive.','#efa7a4']},pipe:{copper:['Copper finish','Visible warm-colored pipe over a food-safe liner.','#aa603e'],blue:['Recycled blue','Reclaimed plastic with a blue finish.','#486c83'],glass:['Clear return','A transparent inspection section.','#628178']},filter:{clay:['Clay media','A porous medium gives bacteria room to turn fish waste into plant nutrients.','#bf805e'],moving:['Moving bed','An aerated, compact biofilter with floating media.','#77a8a2']},bed:{lettuce:['Lettuce','Quick leafy greens. A forgiving crop for the first loop.','#aed368'],basil:['Basil','A warm-loving herb you can snip and regrow.','#76ac5b'],tomato:['Tomato','A slower crop with high light and nutrient needs.','#ed8473'],flower:['Nasturtium','Edible orange flowers for color around the greenhouse.','#f3a04d']},solar:{silicon:['Salvaged silicon','Sturdy opaque panels. A good all-round source of power.','#435979'],glass:['Solar glass','Lets light into the greenhouse but makes less power.','#6eaaa5'],tandem:['Tandem tile','Speculative high-output tile for a future greenhouse.','#685c8b']},battery:{starter:['Cell rack','Stores daytime surplus for the pump after dark.','#8cbca3'],bank:['Stacked bank','A higher-capacity rack of replaceable cells.','#95baef']},lamp:{amber:['Amber lantern','A soft evening light that supports nearby crops in Stewardship.','#f7c76d'],jade:['Jade lantern','A cool green glow that supports nearby crops in Stewardship.','#abe6ab']}};
 const item=(t,v,g=0)=>({t,v,g}); const key=(x,y)=>y*W+x;
 const samePart=(o,t,v)=>!!o&&o.t===t&&o.v===v;
+// Relocation is one atomic layout change. Rebuilding a mature crop or
+// removing a charged rack first would reset growth or discard stored energy.
+function movePart(board,from,to){
+ if(!Number.isInteger(from)||!Number.isInteger(to)||from<0||from>=board.length||to<0||to>=board.length||!board[from]||board[to]!==null)return null;
+ const next=board.slice();next[to]=next[from];next[from]=null;return next;
+}
 function starter(){const a=Array(W*H).fill(null);for(const [x,y,t,v,g] of [[1,1,'tank','goldfish'],[2,1,'pipe','copper'],[3,1,'filter','clay'],[4,1,'pipe','copper'],[4,2,'bed','lettuce',.57],[4,3,'pipe','copper'],[3,3,'pipe','copper'],[2,3,'bed','flower',.86],[1,3,'pipe','copper'],[1,2,'pipe','copper'],[6,0,'solar','silicon'],[7,0,'solar','glass'],[6,3,'lamp','amber'],[0,4,'lamp','jade']])a[key(x,y)]=item(t,v,g);return a}
 // The overlook is a separate, read-only composition; it never replaces a player's layout.
 function overlook(){
@@ -84,7 +90,7 @@ function describeAdvance(board,{layout,next,stalled},water=loops(board)){
  return 'Next '+advanceHours+' hours: '+(growing===0?'no crops grow':growing===1?'1 bed grows':growing+' beds grow')+
   (stalled?' · circulation off for '+stalled+' of '+advanceHours+' hours':'')+' · '+next.charge+' Wh left in storage.';
 }
-if(typeof module!=='undefined')module.exports={starter,overlook,loops,neighbors,energy,mature,item,key,describeAdvance,samePart,cropStatus};
+if(typeof module!=='undefined')module.exports={starter,overlook,loops,neighbors,energy,mature,item,key,describeAdvance,samePart,cropStatus,movePart};
 if(typeof document!=='undefined'){
 const $=id=>document.getElementById(id), S=$('scene'), storeKey='sunwell-sandbox-1';
 const forecast=document.createElement('p');
@@ -380,6 +386,12 @@ function drawPlacement(){
   return;
  }
  const existing=board[tile], erase=tool==='erase';
+ if(tool==='move'){
+  if(!movePart(board,selected,tile)){view.replaceChildren();return;}
+  const [x,y]=center(tile);
+  view.innerHTML='<rect class="placement-pad" x="'+(x-38)+'" y="'+(y-30)+'" width="76" height="60" rx="9"/>';
+  return;
+ }
  if((mode==='steward'&&tool==='bed'&&!sim.seedAvailability(board,farm,variant).source)||(erase?!existing:samePart(existing,tool,variant))){if(view.hasChildNodes())view.replaceChildren();return;}
  const [x,y]=center(tile);
  const shape='<rect class="placement-pad '+(erase||existing?'replacing':'')+'" x="'+(x-38)+'" y="'+(y-30)+'" width="76" height="60" rx="9"/>';
@@ -494,11 +506,26 @@ function toolUI(){
  choose.hidden=!data[tool];
  choose.textContent=part?'Change '+part:'Browse parts';
  choose.setAttribute('aria-label',part?'Change '+part+' in the parts catalog':'Browse parts catalog');
- hint.hidden=!part&&tool!=='erase';
+ hint.hidden=!part&&tool!=='erase'&&tool!=='move';
+ const move=$('move-part'), source=board[selected];
+ move.hidden=watch||!source||!['inspect','move'].includes(tool)||document.body.classList.contains('guided');
+ move.disabled=tool!=='move'&&!board.includes(null);
+ move.textContent=tool==='move'?'Cancel move':'Move '+(source?data[source.t][source.v][0]:'part');
  renderInspectShortcut();
  const seeds=mode==='steward'&&tool==='bed'?sim.seedAvailability(board,farm,variant):null;
- hint.textContent=seeds&&!seeds.source?'Collect seeds from a mature '+part+' bed or choose a different part.':part?'Place '+part+' on a tile. Use West or East beds for larger tiles.':tool==='erase'?'Choose a tile to remove. Undo puts it back.':'';
+ hint.textContent=tool==='move'?'Choose an empty tile to move the selected part. Inspect or Escape cancels.':seeds&&!seeds.source?'Collect seeds from a mature '+part+' bed or choose a different part.':part?'Place '+part+' on a tile. Use West or East beds for larger tiles.':tool==='erase'?'Choose a tile to remove. Undo puts it back.':'';
 }
+$('move-part').onclick=()=>{
+ if(watch||document.body.classList.contains('guided'))return;
+ if(tool==='move'){
+  tool='inspect';variant='';toolUI();setPreview(null);notice('Move cancelled.');return;
+ }
+ if(tool!=='inspect'||!board[selected]||!board.includes(null))return;
+ const label=data[board[selected].t][board[selected].v][0];
+ tool='move';variant='';toolUI();setPreview(null);
+ notice('Move '+label+' to an empty tile. Its progress and settings stay intact.');
+ focusPlacementBoard();
+};
 function fieldStatus(){
  const isSteward=mode==='steward';
  // Creative and the guide need visible feedback too; Stewardship has its mirror.
@@ -783,20 +810,29 @@ function refresh(){
 }
 function pick(i,keyboard){if(watch)return;if(window.sunwellTutorial?.allowPlacement(i,tool)===false)return;
  const hadTileFocus=document.activeElement===S.querySelector('[data-tile="'+i+'"]');
- setPreview(null);selected=i;focus=i;const o=board[i];
- if(tool==='inspect'){refresh();notice(o?'Inspecting '+data[o.t][o.v][0]+'.':'This space is ready to build.');}
- else if(tool==='erase'&&!o){refresh();notice('Already empty.');}
- else if(samePart(o,tool,variant)){refresh();notice(data[o.t][o.v][0]+' is already here.');}
- else if(locked(tool,variant)){notice('That part is not unlocked yet.');}
- else{
-  const planting=mode==='steward'&&tool==='bed';
-  const seeds=planting?sim.seedAvailability(board,farm,variant):null;
-  const nextFarm=planting?sim.plantCrop(board,farm,variant):farm;
-  if(!nextFarm){refresh();notice('Collect seeds from a mature '+data.bed[variant][0]+' bed before adding another.');}
+ setPreview(null);
+ if(tool==='move'){
+  const next=movePart(board,selected,i);
+  if(!next){notice('Choose an unoccupied tile for the move, or cancel.');return;}
+  const label=data[board[selected].t][board[selected].v][0];
+  selected=i;focus=i;tool='inspect';variant='';
+  commit(next,'Moved '+label+'. Progress and settings preserved.');
+ }else{
+  selected=i;focus=i;const o=board[i];
+  if(tool==='inspect'){refresh();notice(o?'Inspecting '+data[o.t][o.v][0]+'.':'This space is ready to build.');}
+  else if(tool==='erase'&&!o){refresh();notice('Already empty.');}
+  else if(samePart(o,tool,variant)){refresh();notice(data[o.t][o.v][0]+' is already here.');}
+  else if(locked(tool,variant)){notice('That part is not unlocked yet.');}
   else{
-   const next=board.slice();next[i]=tool==='erase'?null:item(tool,variant);
-   const source=seeds?.source==='bank'?' from a banked seed packet':seeds?.source==='nursery'?' from the nursery':'';
-   commit(next,tool==='erase'?'Piece removed.':'Placed '+data[tool][variant][0]+source+'.',nextFarm);
+   const planting=mode==='steward'&&tool==='bed';
+   const seeds=planting?sim.seedAvailability(board,farm,variant):null;
+   const nextFarm=planting?sim.plantCrop(board,farm,variant):farm;
+   if(!nextFarm){refresh();notice('Collect seeds from a mature '+data.bed[variant][0]+' bed before adding another.');}
+   else{
+    const next=board.slice();next[i]=tool==='erase'?null:item(tool,variant);
+    const source=seeds?.source==='bank'?' from a banked seed packet':seeds?.source==='nursery'?' from the nursery':'';
+    commit(next,tool==='erase'?'Piece removed.':'Placed '+data[tool][variant][0]+source+'.',nextFarm);
+   }
   }
  }
  // Redrawing the board replaces the clicked rect. Restore its focus only
@@ -828,6 +864,7 @@ S.addEventListener('keydown',e=>{if(!e.target.matches('[data-tile]'))return;cons
 $('variant').onclick=()=>openCatalog(tool);
 $('undo').onclick=()=>{
  if(!undo.length)return;
+ if(tool==='move'){tool='inspect';variant='';previewTile=null;}
  const returnToBoard=undo.length===1&&document.activeElement===$('undo');
  const previous=undo.pop(),habitatChanged=habitats[mode]!==previous.habitat;
  ({board,farm}=previous);
@@ -855,7 +892,7 @@ function setShowcase(on){
  svg();
 }
 viewToggle.onclick=()=>setShowcase(!showcase);
-$('watch').onclick=()=>{watch=!watch;document.body.classList.toggle('watching',watch);setPreview(null);viewToggle.hidden=!watch;window.sunwellTerraceView?.setWatching(watch);if(!watch&&showcase)setShowcase(false);refresh();$('watch').setAttribute('aria-pressed',String(watch));$('watch').setAttribute('aria-label',watch?'Back to building':'Watch greenhouse');$('watch').title=$('watch').getAttribute('aria-label');};
+$('watch').onclick=()=>{if(tool==='move'){tool='inspect';variant='';}watch=!watch;document.body.classList.toggle('watching',watch);setPreview(null);viewToggle.hidden=!watch;window.sunwellTerraceView?.setWatching(watch);if(!watch&&showcase)setShowcase(false);refresh();$('watch').setAttribute('aria-pressed',String(watch));$('watch').setAttribute('aria-label',watch?'Back to building':'Watch greenhouse');$('watch').title=$('watch').getAttribute('aria-label');};
 const motion=$('motion');
 function renderMotion(){
  document.body.classList.toggle('paused',paused);
