@@ -62,6 +62,20 @@ function recordCrop(state,crop,action){
  if(action==='seeds')seedBank[crop]=Math.min(Number.MAX_SAFE_INTEGER,(seedBank[crop]||0)+1);
  return {...state,journal,seedBank,achieved:action==='harvest'?{...state.achieved,harvest:true}:state.achieved};
 }
+// Apply the same maturity, regrowth and journal rules as the individual
+// inspector, but return a single snapshot for one Undo and one save.
+function tendMatureBeds(board,state,action,positions=null){
+ if(!['harvest','seeds'].includes(action))return {layout:board,next:state,count:0};
+ const chosen=positions===null?null:new Set(positions);
+ let layout=board,next=state,count=0;
+ for(const [i,part] of board.entries()){
+  if((chosen&&!chosen.has(i))||part?.t!=='bed'||part.g<1)continue;
+  if(!count)layout=board.slice();
+  layout[i]={...part,g:action==='harvest'&&part.v==='basil'?.45:0};
+  next=recordCrop(next,part.v,action);count++;
+ }
+ return {layout,next,count};
+}
 function cropJournalSummary(value){
  const journal=readCropJournal(value);
  return Object.keys(rules.bed).map(crop=>{
@@ -204,7 +218,7 @@ function stats(t,v,habitat='mountain'){
  if(t==='lamp')return [a.watts+' W at night','Supports beds within 2 tile steps at night','Pump gets power first'];
  return ['0 W draw','Same flow as the other finishes'];
 }
-const api={rules,habitats,milestones,fresh,readSeedBank,tankWaste,stockDensity,seedAvailability,plantCrop,seedBankSummary,readCropJournal,recordCrop,cropJournalSummary,atNight,cropLight,lampEnabled,budget,advance,overnightOutlook,stats,loopConditions,nightPumpWarning,powerSummary};
+const api={rules,habitats,milestones,fresh,readSeedBank,tankWaste,stockDensity,seedAvailability,plantCrop,seedBankSummary,readCropJournal,recordCrop,tendMatureBeds,cropJournalSummary,atNight,cropLight,lampEnabled,budget,advance,overnightOutlook,stats,loopConditions,nightPumpWarning,powerSummary};
 if(typeof module!=='undefined')module.exports=api;
 else root.sunwellSystems=api;
 })(globalThis);
