@@ -670,3 +670,38 @@ test('battery preparation forecasts and reports stored energy before a loop is b
  vm.runInNewContext('fieldStatus()',context);assert.match($('farm-next').textContent,/circulation off for 6 of 6 hours/);
  $('grow').onclick();assert.match(messages[2].msg,/Check pump power and the return loop/);
 });
+
+test('Steward identifies disconnected equipment that competes for pump power',()=>{
+ const fs=require('node:fs'),vm=require('node:vm');
+ const source=fs.readFileSync(require.resolve('../dist/greenhouse.js'),'utf8');
+ const fn=source.slice(source.indexOf('function fieldStatus(){'),source.indexOf('function setMode(next)'));
+ const board=make({battery:true}),farm={...s.fresh(),hour:18,charge:20};
+ board[30]=g.item('tank','goldfish');
+ board[20]=g.item('filter','moving');
+ const nodes=new Map(),$=id=>{
+  if(!nodes.has(id))nodes.set(id,{id,setAttribute(){},removeAttribute(){},classList:{toggle(){}}});
+  return nodes.get(id);
+ };
+ function render(){
+  vm.runInNewContext(fn+'\nfieldStatus()',{$,mode:'steward',watch:false,board,farm,advanceHours:6,
+   habitats:{steward:'mountain'},sim:s,loops:g.loops,describeAdvance:g.describeAdvance,
+   forecast:$('farm-next'),document:{body:{classList:{contains:()=>false}},querySelector:()=>$('over')}});
+ }
+ const b=s.budget(board,g.loops(board),farm);
+ assert.equal(b.pump,48);assert.equal(b.pumpOn,false);
+ assert.equal(b.unconnectedPump,28);
+ render();
+ assert.match($('farm-power').textContent,/28 W disconnected pump demand/);
+ assert.match($('farm-hint').textContent,/28 W.*complete.*remove/i);
+ board[30]=null;board[20]=null;
+ render();
+ assert.doesNotMatch($('farm-power').textContent,/disconnected pump demand/);
+ assert.doesNotMatch($('farm-hint').textContent,/28 W/);
+ assert.equal(s.budget(board,g.loops(board),farm).pumpOn,true);
+ // A passive disconnected clay filter or bed does not create phantom demand.
+ board[30]=g.item('filter','clay');board[20]=g.item('bed','basil');
+ render();
+ assert.doesNotMatch($('farm-power').textContent,/disconnected pump demand/);
+ assert.match($('farm-hint').textContent,/not connected/);
+ assert.equal(farm.charge,20);
+});

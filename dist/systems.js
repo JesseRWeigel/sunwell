@@ -88,7 +88,9 @@ function budget(board,water,state,habitat='mountain'){
  const rated=sum(items.filter(o=>o.t==='solar'),o=>r(o).watts);
  const darkness=atNight(state.hour);
  const solar=darkness?0:Math.round(rated*habitatRules.sun);
- const pump=sum(items.filter(o=>o.t==='tank'||o.t==='filter'),o=>r(o).watts);
+ const pumpPart=o=>o?.t==='tank'||o?.t==='filter';
+ const pump=sum(items.filter(pumpPart),o=>r(o).watts);
+ const unconnectedPump=board.reduce((n,o,i)=>n+(pumpPart(o)&&!water.wet.has(i)?r(o).watts:0),0);
  const lamps=darkness?sum(items.filter(o=>o.t==='lamp'),o=>r(o).watts):0;
  const charge=Math.max(0,Math.min(state.charge,capacity));
  const pumpOn=pump>0&&solar+charge>=pump;
@@ -110,7 +112,7 @@ function budget(board,water,state,habitat='mountain'){
    }
    waste+=load;filter+=room;crops+=need;nutrients+=feed;
  }
- return {capacity,rated,solar,pump,lamps,charge,pumpOn,lampsOn,darkness,tileStats,waste,filter,nutrients,crops,
+ return {capacity,rated,solar,pump,unconnectedPump,lamps,charge,pumpOn,lampsOn,darkness,tileStats,waste,filter,nutrients,crops,
    nextCharge:Math.max(0,Math.min(capacity,charge+solar-(pumpOn?pump:0)-(lampsOn?lamps:0)))};
 }
 // This reports actual served demand in the current game hour, not merely solar output.
@@ -123,6 +125,7 @@ function powerSummary(b){
  if(b.solar)parts.push('solar '+b.solar+' W');
  if(battery)parts.push('battery '+battery+' W');
  if(charging)parts.push('charging '+charging+' W');
+ if(b.unconnectedPump)parts.push(b.unconnectedPump+' W disconnected pump demand');
  if(b.pump&&!b.pumpOn)parts.push(b.lamps?'pump and lamps off':'pump off');
  else if(b.lamps&&!b.lampsOn)parts.push('lamps off');
  return parts.join(' · ');

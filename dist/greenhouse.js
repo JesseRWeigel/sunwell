@@ -552,6 +552,7 @@ function fieldStatus(){
  'The loop is balanced, but the forecast shows a nighttime power shortfall. Try more solar, more storage, or reduce the load.':
  'The loop is balanced. Advance time to keep the pump running overnight; a full night from dusk to dawn unlocks new parts.'):
  'The loop is balanced. Advance time to grow crops and charge batteries during daylight.';
+ if(b.unconnectedPump)$('farm-hint').textContent+=' Disconnected equipment still needs '+b.unconnectedPump+' W: complete its filtered return path or remove unused equipment.';
  const goals=Object.keys(sim.milestones),next=goals.find(k=>!farm.achieved[k]);
  // The outlook forecasts only the remaining hours, not whether earlier
  // hours this night were powered. Explain why a recovered pump may still
