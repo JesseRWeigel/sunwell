@@ -1,0 +1,147 @@
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs');
+const sim=require('../dist/systems.js'),game=require('../dist/greenhouse.js');
+const source=fs.readFileSync(require.resolve('../dist/greenhouse.js'),'utf8');
+
+function fixture({mode='steward',charge=120}={}){
+ const board=Array(40).fill(null);
+ board[17]=game.item('bed','lettuce',1);
+ board[14]=game.item('battery','starter');
+ board[13]=game.item('solar','silicon');
+ const farm={...sim.fresh(),hour:18,charge,seedBank:{basil:1},achieved:{loop:false,harvest:false,night:false}};
+ const disk=new Map([
+  ['sunwell-workshop-1',JSON.stringify({mode,habitats:{creative:'mountain',steward:'mountain'}})],
+  ['sunwell-workshop-1-farm',JSON.stringify({board,farm})],
+  ['sunwell-sandbox-1',JSON.stringify(board)]
+ ]);
+ const nodes=new Map(),writes=[],focuses=[];
+ let refreshes=0;
+ const doc={body:{classList:{contains:()=>false}},activeElement:null,
+  createElement:()=>({append(){},setAttribute(){},before(){}}),
+  getElementById(id){
+   if(!nodes.has(id))nodes.set(id,{append(){},before(){},setAttribute(){},querySelector(){return null;},
+    focus(){doc.activeElement=this;},showModal(){this.open=true;},close(value){this.open=false;if(value!==undefined)this.returnValue=value;this.onclose?.();}});
+   return nodes.get(id);
+  }};
+ const scene=doc.getElementById('scene');
+ const tiles=Array.from({length:40},(_,i)=>({focus(){focuses.push(i);doc.activeElement=this;}}));
+ scene.querySelector=selector=>tiles[Number(/data-tile="(\d+)"/.exec(selector)?.[1])]??null;
+ const store={getItem:k=>disk.get(k)??null,setItem(k,v){disk.set(k,v);writes.push(k);}};
+ const definitions=source.slice(source.indexOf('const W=8'),source.indexOf('function starter()'));
+ const state=source.slice(source.indexOf('const $=id=>'),source.indexOf('const center='));
+ const pick=source.slice(source.indexOf('function pick('),source.indexOf("S.addEventListener('click'"));
+ const undo=source.slice(source.indexOf("$('undo').onclick"),source.indexOf("$('grow').onclick"));
+ const locked=source.slice(source.indexOf('const locked='),source.indexOf('function listStats('));
+ const api=new Function('document','localStorage','sim','window','loops','starter','cropStatus','refresh',`
+  ${definitions}${state}${locked}
+  const setPreview=()=>{};
+  ${pick}${undo}
+  return {
+   arm(t,v=''){tool=t;variant=v;}, click(i,keyboard=false){if(keyboard)document.activeElement=S.querySelector('[data-tile="'+i+'"]');pick(i,keyboard);},
+   undo(){ $('undo').onclick(); }, reload(){loadMode();},
+   snapshot(){return {board,farm,selected,focus,undos:undo.length};},
+   setWatch(value){watch=value;}
+  };
+ `)(doc,store,sim,{},game.loops,()=>Array(40).fill(null),game.cropStatus,()=>{refreshes++;return false;});
+ const modal=doc.getElementById('replacement-dialog');
+ return {api,modal,nodes,writes,focuses,disk,refreshes:()=>refreshes};
+}
+test('occupied mature crop needs an explicit decision; cancelling or Escape cannot spend seeds or alter the save',()=>{
+ const {api,modal,nodes,writes}=fixture();
+ const before=structuredClone(api.snapshot());
+ api.arm('bed','basil');
+ api.click(17,true);
+ assert.equal(modal.open,true);
+ assert.match(nodes.get('replacement-title').textContent,/Replace Lettuce/);
+ assert.match(nodes.get('replacement-detail').textContent,/Basil.*mature.*harvest.*seed packet/i);
+ assert.deepEqual(api.snapshot(),before);
+ assert.equal(writes.length,0);
+ modal.close('cancel');
+ assert.deepEqual(api.snapshot(),before);
+ api.click(17,true);modal.close(); // native Escape leaves returnValue unchanged unless reset
+ assert.deepEqual(api.snapshot(),before);
+ assert.equal(writes.length,0);
+ api.reload();
+ assert.deepEqual(api.snapshot(),before);
+});
+test('confirming intentionally replaces once, consumes one packet, saves, and Undo restores the grown crop and bank',()=>{
+ const {api,modal,writes,focuses,disk}=fixture();
+ const before=structuredClone(api.snapshot());
+ api.arm('bed','basil');
+ api.click(17,true);modal.close('replace');
+ assert.deepEqual(api.snapshot().board[17],game.item('bed','basil',0));
+ assert.deepEqual(api.snapshot().farm.seedBank,{});
+ assert.equal(api.snapshot().undos,1);
+ assert.equal(writes.length,1);
+ assert.equal(focuses.at(-1),17);
+ assert.equal(JSON.parse(disk.get('sunwell-workshop-1-farm')).board[17].v,'basil');
+ api.undo();
+ assert.deepEqual(api.snapshot().board,before.board);
+ assert.deepEqual(api.snapshot().farm,before.farm);
+ assert.equal(api.snapshot().undos,0);
+ api.reload();
+ assert.deepEqual(api.snapshot().board,before.board);
+ assert.deepEqual(api.snapshot().farm,before.farm);
+});
+test('charged battery replacement names the actual storage loss, preserves on cancel, and restores charge on Undo',()=>{
+ const {api,modal,nodes,writes}=fixture();
+ api.arm('solar','silicon');
+ api.click(14);
+ assert.match(nodes.get('replacement-detail').textContent,/120 → 0 Wh/);
+ assert.equal(api.snapshot().farm.charge,120);
+ modal.close('cancel');
+ assert.equal(writes.length,0);
+ api.click(14);modal.close('replace');
+ assert.equal(api.snapshot().farm.charge,0);
+ api.undo();assert.equal(api.snapshot().farm.charge,120);
+ api.reload();assert.equal(api.snapshot().farm.charge,120);
+});
+test('empty build, same-part no-op, explicit Remove, and Creative replacement remain usable',()=>{
+ const {api,modal,writes}=fixture();
+ api.arm('solar','silicon');
+ api.click(13);
+ assert.notEqual(modal.open,true);assert.equal(writes.length,0);
+ api.click(2);
+ assert.notEqual(modal.open,true);assert.equal(writes.length,1);
+ api.arm('erase');api.click(17);
+ assert.notEqual(modal.open,true);assert.equal(api.snapshot().board[17],null);
+ const creative=fixture({mode:'creative'});
+ creative.api.arm('pipe','copper');creative.api.click(17);
+ assert.equal(creative.modal.open,true);
+ creative.modal.close('replace');
+ assert.equal(creative.api.snapshot().board[17].t,'pipe');
+ assert.equal(creative.api.snapshot().undos,1);
+});
+test('locked and seed-unavailable choices do not open a replacement; watch mode never edits',()=>{
+ const {api,modal,writes}=fixture();
+ api.arm('battery','bank');api.click(17);
+ assert.notEqual(modal.open,true);
+ // Add a nursery lettuce is unavailable because the mature lettuce already occupies another tile.
+ api.arm('bed','lettuce');api.click(14);
+ assert.notEqual(modal.open,true);
+ api.setWatch(true);api.arm('solar','silicon');api.click(17);
+ assert.notEqual(modal.open,true);assert.equal(writes.length,0);
+});
+test('Escape after a successful replacement never repeats its previous return value',()=>{
+ const {api,modal,writes}=fixture();
+ api.arm('solar','silicon');api.click(17);modal.close('replace');api.undo();
+ assert.equal(modal.returnValue,'replace');
+ const restored=structuredClone(api.snapshot()),count=writes.length;
+ api.click(17);modal.close();
+ assert.deepEqual(api.snapshot(),restored);assert.equal(writes.length,count);
+});
+test('a stale pending replacement cannot overwrite the layout after the tool changes',()=>{
+ const {api,modal,writes}=fixture();
+ const before=structuredClone(api.snapshot());
+ api.arm('solar','silicon');api.click(17);assert.equal(modal.open,true);
+ api.arm('pipe','copper');modal.close('replace');
+ assert.deepEqual(api.snapshot(),before);assert.equal(writes.length,0);
+ api.click(17);modal.close('replace');assert.equal(api.snapshot().board[17].t,'pipe');
+});
+test('confirmation is an accessible native dialog with the safe choice initially focused',()=>{
+ const html=fs.readFileSync(require.resolve('../dist/index.html'),'utf8');
+ const dialog=html.slice(html.indexOf('<dialog id="replacement-dialog"'),html.indexOf('</dialog>',html.indexOf('<dialog id="replacement-dialog"')));
+ assert.match(dialog,/aria-labelledby="replacement-title" aria-describedby="replacement-detail"/);
+ assert.match(dialog,/<form method="dialog"/);
+ assert.match(dialog,/<button type="submit" value="cancel" autofocus>Keep existing part<\/button>/);
+ assert.match(dialog,/<button id="replacement-confirm" type="submit" value="replace">/);
+});

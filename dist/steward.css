@@ -12,6 +12,10 @@
 #game .field-dialog::backdrop{background:#081e1ac7}
 #game .field-dialog header{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
 #game .field-dialog h2{font:1.5rem Georgia,serif;margin:0}
+#game #replacement-dialog{width:min(430px,calc(100% - 18px));padding:18px}
+#game #replacement-detail{line-height:1.5;margin:12px 0;color:#e3ebce}
+#game .replacement-actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
+#game #replacement-confirm{border-color:#d5b58c;background:#634329}
 #game .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr));gap:8px}
 #game .part-card{display:flex;flex-direction:column;gap:6px;background:#244738;border:1px solid #daca925c;border-radius:10px;padding:10px}
 #game .part-card h3,#game .part-card p{margin:0;line-height:1.35}

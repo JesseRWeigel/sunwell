@@ -94,6 +94,13 @@
 <header><h2 id="field-title"></h2><form method="dialog"><button type="submit" aria-label="Close catalog">Close</button></form></header>
 <div class="cards" id="field-cards"></div>
 </dialog>
+<dialog id="replacement-dialog" class="field-dialog" aria-labelledby="replacement-title" aria-describedby="replacement-detail">
+<h2 id="replacement-title"></h2><p id="replacement-detail"></p>
+<form method="dialog" class="replacement-actions">
+<button type="submit" value="cancel" autofocus>Keep existing part</button>
+<button id="replacement-confirm" type="submit" value="replace">Replace</button>
+</form>
+</dialog>
 </aside>
 </section>
 <p id="notice" class="sr-only" role="status">Choose a tile or a tool.</p>
