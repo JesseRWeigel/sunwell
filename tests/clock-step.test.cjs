@@ -1,0 +1,101 @@
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs');
+const sim=require('../dist/systems.js'),game=require('../dist/greenhouse.js');
+const source=fs.readFileSync(require.resolve('../dist/greenhouse.js'),'utf8');
+const html=fs.readFileSync(require.resolve('../dist/index.html'),'utf8');
+
+function fixture(savedHours,mode='steward'){
+ const board=Array(40).fill(null);
+ for(const [i,t,v] of [[9,'tank','goldfish'],[10,'pipe','copper'],[17,'bed','lettuce'],[18,'filter','clay'],[13,'solar','silicon'],[14,'battery','starter']])board[i]=game.item(t,v);
+ const farm={...sim.fresh(),hour:17,charge:0};
+ const disk=new Map([
+  ['sunwell-workshop-1',JSON.stringify({mode,advanceHours:savedHours})],
+  ['sunwell-workshop-1-farm',JSON.stringify({board,farm})],
+  ['sunwell-sandbox-1',JSON.stringify(board)]
+ ]);
+ const nodes=new Map(),writes=[];
+ const $=id=>{
+  if(!nodes.has(id))nodes.set(id,{id,append(){},before(){},setAttribute(){},removeAttribute(){},classList:{toggle(){}},querySelector(){return null;}});
+  return nodes.get(id);
+ };
+ const document={getElementById:$,createElement:()=>({append(){},setAttribute(){}}),body:{classList:{contains:()=>false}},querySelector:()=>$('over')};
+ const localStorage={getItem:k=>disk.get(k),setItem(k,v){writes.push(k);disk.set(k,v);}};
+ const definitions=source.slice(source.indexOf('const W=8'),source.indexOf('function starter()'));
+ const state=source.slice(source.indexOf('const $=id=>'),source.indexOf('const center='));
+ const handlers=source.slice(source.indexOf("$('grow').onclick"),source.indexOf("const viewToggle="));
+ assert.ok(handlers.includes("$('clock-step').onchange"),'missing clock selection handler');
+ const field=source.slice(source.indexOf('function fieldStatus(){'),source.indexOf('function setMode(next)'));
+ return {nodes,writes,disk,api:new Function('document','localStorage','sim','loops','starter','describeAdvance','mature',
+  `${definitions}${state}${field}
+  function refresh(){fieldStatus();}
+  ${handlers}
+  fieldStatus();
+  return {forecast(){return forecast.textContent;},select(v){$('clock-step').value=v;$('clock-step').onchange();},
+   grow(){$('grow').onclick();},snapshot(){return {board,farm,undos:undo.length,advanceHours};},
+   inspectMode(m){mode=m;fieldStatus();}};
+ `)(document,localStorage,sim,game.loops,()=>Array(40).fill(null),game.describeAdvance,game.mature)};
+}
+
+test('workbench offers accessible 1, 6, 12 and 24 hour controls, hidden initially in Creative',()=>{
+ assert.match(html,/<label[^>]*id="clock-step-control"[^>]*hidden/);
+ assert.match(html,/<select id="clock-step"[^>]*>[\s\S]*<option value="1">1 hour<\/option>[\s\S]*<option value="6" selected>6 hours<\/option>[\s\S]*<option value="12">12 hours<\/option>[\s\S]*<option value="24">24 hours<\/option>[\s\S]*<\/select>/);
+});
+test('one hour from 17:00 stops exactly at dusk; displayed forecast uses the same budget',()=>{
+ const {api,nodes,writes,disk}=fixture(undefined);
+ const before=structuredClone(api.snapshot());
+ assert.equal(before.advanceHours,6);
+ api.select('1');
+ assert.equal(nodes.get('grow').textContent,'Advance 1 hour');
+ assert.match(api.forecast(),/Next 1 hour: 1 bed grows.*65 Wh left/);
+ assert.deepEqual(api.snapshot().board,before.board);
+ assert.deepEqual(api.snapshot().farm,before.farm);
+ assert.equal(api.snapshot().undos,0);
+ assert.deepEqual(writes,['sunwell-workshop-1']);
+ assert.equal(JSON.parse(disk.get('sunwell-workshop-1')).advanceHours,1);
+ assert.equal(fixture(JSON.parse(disk.get('sunwell-workshop-1')).advanceHours).api.snapshot().advanceHours,1);
+ api.grow();
+ const actual=api.snapshot();
+ assert.equal(actual.farm.hour,18);assert.equal(actual.farm.charge,65);assert.equal(actual.undos,1);
+});
+test('12 and 24 hour steps match direct hourly simulation; invalid preference defaults to six',()=>{
+ for(const h of [12,24]){
+  const {api,nodes}=fixture(h),before=structuredClone(api.snapshot());
+  assert.equal(before.advanceHours,h);
+  assert.match(api.forecast(),new RegExp('Next '+h+' hours:'));
+  api.grow();
+  const direct=sim.advance(before.board,game.loops(before.board),before.farm,'mountain',h);
+  assert.deepEqual(api.snapshot().board,direct.layout);assert.deepEqual(api.snapshot().farm,direct.next);
+ }
+ for(const invalid of [0,7,'12',null])assert.equal(fixture(invalid).api.snapshot().advanceHours,6);
+});
+test('Creative retains Let it grow and hides the time-step preference; invalid selections never change storage',()=>{
+ const {api,nodes,writes}=fixture(24,'creative');
+ assert.equal(nodes.get('clock-step-control').hidden,true);
+ assert.equal(nodes.get('grow').textContent,'Let it grow');
+ api.select('1');assert.equal(writes.length,0);
+ api.inspectMode('steward');
+ assert.equal(nodes.get('clock-step-control').hidden,false);
+ assert.equal(nodes.get('grow').textContent,'Advance 24 hours');
+ api.select('999');assert.equal(api.snapshot().advanceHours,24);assert.equal(writes.length,0);
+});
+
+test('one-hour and day-long crop inspection forecasts use the selected interval',()=>{
+ const vm=require('node:vm');
+ const fn=source.slice(source.indexOf('function detail(){'),source.indexOf('function refresh(){'));
+ const {api}=fixture(6),{board,farm}=api.snapshot(),before=structuredClone({board,farm});
+ const inspect=(selected,advanceHours)=>{
+  let lines;
+  const box={querySelectorAll:()=>[],append(){}};
+  vm.runInNewContext(fn+'\ndetail()',{
+   $:()=>box,board,farm,mode:'steward',selected,habitats:{steward:'mountain'},sim,loops:game.loops,energy:game.energy,
+   advanceHours,watery:o=>['tank','pipe','filter','bed'].includes(o.t),renderInspectShortcut(){},cropStatus:game.cropStatus,
+   data:{bed:{lettuce:['Lettuce','']},battery:{starter:['Cell rack','']}},listStats:info=>{lines=Array.from(info);return {};},document:{createElement:()=>({})}
+  });
+  return lines.join(' ');
+ };
+ assert.match(inspect(17,1),/Next 1 hour: 0% grown → 5% grown/);
+ const actual=sim.advance(board,game.loops(board),farm,'mountain',24);
+ const end=game.cropStatus(actual.layout[17].g);
+ assert.ok(inspect(17,24).includes('Next 24 hours: 0% grown → '+end));
+ assert.match(inspect(14,24),/Next 24 hours: 15 → 12 hours of circulation/);
+ assert.deepEqual({board,farm},before);
+});
