@@ -31,3 +31,8 @@
 @media(max-width:530px){#farm-budget .meters{grid-template-columns:1fr 1fr}#farm-budget .meters div:last-child{grid-column:1/-1}}
 
 @media(min-width:491px) and (max-width:680px){#game #palette button{min-width:36px;padding:4px}}
+
+#game .farm-harvest{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:8px 0;padding:8px;background:#244333;border-radius:8px;font-size:.84rem}
+#game .farm-harvest button{min-height:38px;padding:6px 10px;border:1px solid var(--hud-border);background:#28453a;color:var(--hud-ink);border-radius:8px}
+#game .farm-harvest button:disabled{opacity:.55}
+#game .farm-harvest small{flex-basis:100%;color:var(--hud-soft)}

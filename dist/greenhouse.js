@@ -589,6 +589,9 @@ function fieldStatus(){
  const nightProgress=next==='night'&&elapsedNight>0?' · '+poweredNight+' of '+elapsedNight+' elapsed night hours powered'+
    (poweredNight<elapsedNight?'. A full night must start at the next dusk.':'.'):'';
  $('farm-goal').textContent=(goals.filter(k=>farm.achieved[k]).length)+' / 3 milestones · '+(next?sim.milestones[next]:'All parts unlocked')+nightProgress;
+ const matureCount=board.filter(o=>o?.t==='bed'&&o.g>=1).length;
+ $('farm-ready').textContent=matureCount+' mature bed'+(matureCount===1?'':'s')+' ready';
+ for(const id of ['harvest-all','seeds-all'])$(id).disabled=!matureCount||watch||document.body.classList.contains('guided');
  $('farm-journal').textContent=sim.cropJournalSummary(farm.journal);
  $('farm-seeds').textContent=sim.seedBankSummary(farm);
 }
@@ -788,7 +791,8 @@ function detail(){renderInspectShortcut();const o=board[selected];const box=$('o
      const restoreFocus=document.activeElement===b;
      if(board[i]!==o||o.g<1)return;
      const a=board.slice();a[i]={...a[i],g};
-     commit(a,msg,mode==='steward'?sim.recordCrop(farm,o.v,label==='Harvest'?'harvest':'seeds'):farm);
+     const result=mode==='steward'?sim.tendMatureBeds(board,farm,label==='Harvest'?'harvest':'seeds',[i]):{layout:a,next:farm};
+     commit(result.layout,msg,result.next);
      const tile=restoreFocus&&S.querySelector('[data-tile="'+i+'"]');
      if(tile){
       S.querySelector('[tabindex="0"]')?.setAttribute('tabindex','-1');
@@ -893,6 +897,17 @@ function setShowcase(on){
 }
 viewToggle.onclick=()=>setShowcase(!showcase);
 $('watch').onclick=()=>{if(tool==='move'){tool='inspect';variant='';}watch=!watch;document.body.classList.toggle('watching',watch);setPreview(null);viewToggle.hidden=!watch;window.sunwellTerraceView?.setWatching(watch);if(!watch&&showcase)setShowcase(false);refresh();$('watch').setAttribute('aria-pressed',String(watch));$('watch').setAttribute('aria-label',watch?'Back to building':'Watch greenhouse');$('watch').title=$('watch').getAttribute('aria-label');};
+function tendAll(action,button){
+ if(mode!=='steward'||watch||document.body.classList.contains('guided'))return;
+ const result=sim.tendMatureBeds(board,farm,action);
+ if(!result.count)return;
+ const restoreFocus=document.activeElement===button;
+ const beds=result.count+' mature bed'+(result.count===1?'':'s');
+ commit(result.layout,action==='harvest'?'Harvested '+beds+'.':'Collected seeds from '+beds+'; '+result.count+' spare packet'+(result.count===1?'':'s')+' banked.',result.next);
+ if(restoreFocus)$('grow').focus({preventScroll:true});
+}
+$('harvest-all').onclick=()=>tendAll('harvest',$('harvest-all'));
+$('seeds-all').onclick=()=>tendAll('seeds',$('seeds-all'));
 const motion=$('motion');
 function renderMotion(){
  document.body.classList.toggle('paused',paused);
