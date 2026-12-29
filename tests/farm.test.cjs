@@ -643,3 +643,30 @@ test('Steward power inspector predicts losing a panel or storage rack without ch
  board[10]=null;
  assert.doesNotMatch(inspect(14),/hours of circulation/);
 });
+
+test('battery preparation forecasts and reports stored energy before a loop is built',()=>{
+ const fs=require('node:fs'),vm=require('node:vm');
+ const source=fs.readFileSync(require.resolve('../dist/greenhouse.js'),'utf8');
+ const field=source.slice(source.indexOf('function fieldStatus(){'),source.indexOf('function setMode(next)'));
+ const grow=source.slice(source.indexOf("$('grow').onclick"),source.indexOf("const viewToggle="));
+ const board=Array(40).fill(null);board[13]=g.item('solar','silicon');board[14]=g.item('battery','starter');
+ const farm=s.fresh(),nodes=new Map(),messages=[];
+ const $=id=>{if(!nodes.has(id))nodes.set(id,{id,setAttribute(){},removeAttribute(){},classList:{toggle(){}}});return nodes.get(id)};
+ const context={$,mode:'steward',watch:false,board,farm,advanceHours:6,habitats:{steward:'mountain'},sim:s,loops:g.loops,
+  describeAdvance:g.describeAdvance,forecast:$('farm-next'),document:{body:{classList:{contains:()=>false}},querySelector:()=>$('over')},
+  commit(layout,msg,next){messages.push({layout,msg,next});}};
+ vm.runInNewContext(field+grow+'\nfieldStatus();',context);
+ assert.equal($('farm-next').hidden,false);
+ assert.match($('farm-next').textContent,/No filtered return loop.*280 Wh left in storage/);
+ assert.doesNotMatch($('farm-next').textContent,/circulation off/);
+ $('grow').onclick();
+ assert.match(messages[0].msg,/No filtered return loop.*0 → 280 Wh/);
+ assert.equal(messages[0].next.charge,280);assert.equal(messages[0].next.hour,14);
+ assert.equal(farm.charge,0);assert.equal(farm.hour,8);
+ context.board=make({battery:true});context.board[10]=null;
+ vm.runInNewContext('fieldStatus()',context);assert.match($('farm-next').textContent,/No filtered return loop.*280 Wh/);
+ $('grow').onclick();assert.match(messages[1].msg,/No filtered return loop.*0 → 280 Wh/);
+ context.board=make({battery:true});context.farm={...farm,hour:18};
+ vm.runInNewContext('fieldStatus()',context);assert.match($('farm-next').textContent,/circulation off for 6 of 6 hours/);
+ $('grow').onclick();assert.match(messages[2].msg,/Check pump power and the return loop/);
+});
