@@ -705,3 +705,37 @@ test('Steward identifies disconnected equipment that competes for pump power',()
  assert.match($('farm-hint').textContent,/not connected/);
  assert.equal(farm.charge,20);
 });
+
+test('Steward inspection explains the cost of each disconnected powered part before removal',()=>{
+ const fs=require('node:fs'),vm=require('node:vm');
+ const source=fs.readFileSync(require.resolve('../dist/greenhouse.js'),'utf8');
+ const fn=source.slice(source.indexOf('function detail(){'),source.indexOf('function refresh(){'));
+ const board=make({battery:true}),farm={...s.fresh(),hour:18,charge:120};
+ board[30]=g.item('tank','goldfish');
+ board[31]=g.item('filter','moving');
+ function inspect(selected,mode='steward'){
+  let lines;
+  const box={querySelectorAll:()=>[],append(){}};
+  vm.runInNewContext(fn+'\ndetail()',{
+   $:()=>box,board,farm,mode,selected,habitats:{steward:'mountain',creative:'mountain'},sim:s,loops:g.loops,energy:g.energy,
+   advanceHours:6,watery:o=>['tank','pipe','filter','bed'].includes(o.t),renderInspectShortcut(){},
+   data:{tank:{goldfish:['Goldfish','Hardy fish']},filter:{moving:['Moving bed','Filter'],clay:['Clay media','Filter']}},
+   listStats:info=>{lines=Array.from(info);return {};},document:{createElement:()=>({})},
+   locked:()=>false
+  });
+  return lines.join(' ');
+ }
+ const before=structuredClone({board,farm});
+ assert.match(inspect(30),/Disconnected equipment: 20 W.*Removing it: 48 → 28 W/);
+ assert.match(inspect(30),/Next 6 hours: 2 → 4 hours of circulation · 24 → 8 Wh left/);
+ assert.match(inspect(31),/Disconnected equipment: 8 W.*Removing it: 48 → 40 W/);
+ assert.match(inspect(31),/Next 6 hours: 2 → 3 hours of circulation · 24 → 0 Wh left/);
+ assert.deepEqual({board,farm},before);
+ assert.doesNotMatch(inspect(30,'creative'),/Disconnected equipment/);
+ board[31]=g.item('filter','clay');
+ assert.doesNotMatch(inspect(31),/Disconnected equipment/);
+ assert.doesNotMatch(inspect(9),/Disconnected equipment/);
+ board[10]=null;
+ assert.match(inspect(30),/Disconnected equipment: 20 W/);
+ assert.doesNotMatch(inspect(30),/hours of circulation/);
+});

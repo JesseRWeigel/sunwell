@@ -649,6 +649,19 @@ function detail(){renderInspectShortcut();const o=board[selected];const box=$('o
   const water=loops(board),budget=sim.budget(board,water,farm,habitats.steward),link=budget.tileStats.get(selected);
   info.push(...sim.loopConditions(link,budget.pumpOn));
   if(link)info.push('Loop: '+link.load+' waste / '+link.room+' capacity; '+link.feed+' nutrients delivered / '+link.need+' needed');
+  if(!link&&['tank','filter'].includes(o.t)&&sim.rules[o.t][o.v].watts>0){
+   // A disconnected pump can consume energy needed by another loop. Preview
+   // removal using the actual layout and hourly budget, not an assumed saving.
+   const habitat=habitats.steward,without=board.slice();without[selected]=null;
+   const remainingWater=loops(without);
+   const removed=sim.budget(without,remainingWater,farm,habitat);
+   info.push('Disconnected equipment: '+sim.rules[o.t][o.v].watts+' W pump demand. Removing it: '+budget.pump+' → '+removed.pump+' W total pump demand.');
+   if(water.wet.size||remainingWater.wet.size){
+    const original=sim.advance(board,water,farm,habitat,advanceHours);
+    const projected=sim.advance(without,remainingWater,farm,habitat,advanceHours);
+    info.push('Next '+advanceHours+' hours: '+(advanceHours-original.stalled)+' → '+(advanceHours-projected.stalled)+' hours of circulation · '+Math.round(original.next.charge)+' → '+Math.round(projected.next.charge)+' Wh left in storage if removed.');
+   }
+  }
   if(o.t==='tank'){
    const light=sim.stockDensity(o)===.5;
    info.push((light?'Light':'Standard')+' stocking · '+sim.tankWaste(o)+' actual waste units/day. Pump demand unchanged.');
