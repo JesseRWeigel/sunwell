@@ -513,7 +513,7 @@ function toolUI(){
  move.textContent=tool==='move'?'Cancel move':'Move '+(source?data[source.t][source.v][0]:'part');
  renderInspectShortcut();
  const seeds=mode==='steward'&&tool==='bed'?sim.seedAvailability(board,farm,variant):null;
- hint.textContent=tool==='move'?'Choose an empty tile to move the selected part. Inspect or Escape cancels.':seeds&&!seeds.source?'Collect seeds from a mature '+part+' bed or choose a different part.':part?'Place '+part+' on a tile. Use West or East beds for larger tiles.':tool==='erase'?'Choose a tile to remove. Undo puts it back.':'';
+ hint.textContent=tool==='move'?'Choose an empty tile to move the selected part. Inspect or Escape cancels.':seeds&&!seeds.source?'Collect seeds from a mature '+part+' bed or choose a different part.':part?'Place '+part+' on a tile. Replacing a part needs confirmation. Use West or East beds for larger tiles.':tool==='erase'?'Choose a tile to remove. Undo puts it back.':'';
 }
 $('move-part').onclick=()=>{
  if(watch||document.body.classList.contains('guided'))return;
@@ -812,7 +812,7 @@ function refresh(){
  soundtrack.setHabitat(showcase?'mountain':habitats[mode]);if(mode==='steward'&&!showcase)light=(farm.hour-6)*Math.PI/12;svg();toolUI();detail();fieldStatus();$('undo').disabled=!undo.length;window.sunwellTutorial?.render({board,powered:energy(board)>0,wet:loops(board).wet,tool});
  return relocked;
 }
-function pick(i,keyboard){if(watch)return;if(window.sunwellTutorial?.allowPlacement(i,tool)===false)return;
+function pick(i,keyboard){if(watch||$('replacement-dialog')?.open)return;if(window.sunwellTutorial?.allowPlacement(i,tool)===false)return;
  const hadTileFocus=document.activeElement===S.querySelector('[data-tile="'+i+'"]');
  setPreview(null);
  if(tool==='move'){
@@ -822,23 +822,63 @@ function pick(i,keyboard){if(watch)return;if(window.sunwellTutorial?.allowPlacem
   selected=i;focus=i;tool='inspect';variant='';
   commit(next,'Moved '+label+'. Progress and settings preserved.');
  }else{
-  selected=i;focus=i;const o=board[i];
-  if(tool==='inspect'){refresh();notice(o?'Inspecting '+data[o.t][o.v][0]+'.':'This space is ready to build.');}
-  else if(tool==='erase'&&!o){refresh();notice('Already empty.');}
-  else if(samePart(o,tool,variant)){refresh();notice(data[o.t][o.v][0]+' is already here.');}
+  const o=board[i],select=()=>{selected=i;focus=i;};
+  if(tool==='inspect'){select();refresh();notice(o?'Inspecting '+data[o.t][o.v][0]+'.':'This space is ready to build.');}
+  else if(tool==='erase'&&!o){select();refresh();notice('Already empty.');}
+  else if(samePart(o,tool,variant)){select();refresh();notice(data[o.t][o.v][0]+' is already here.');}
   else if(locked(tool,variant)){notice('That part is not unlocked yet.');}
   else{
    const planting=mode==='steward'&&tool==='bed';
    const seeds=planting?sim.seedAvailability(board,farm,variant):null;
    const nextFarm=planting?sim.plantCrop(board,farm,variant):farm;
-   if(!nextFarm){refresh();notice('Collect seeds from a mature '+data.bed[variant][0]+' bed before adding another.');}
+   if(!nextFarm){select();refresh();notice('Collect seeds from a mature '+data.bed[variant][0]+' bed before adding another.');}
    else{
     const next=board.slice();next[i]=tool==='erase'?null:item(tool,variant);
     const source=seeds?.source==='bank'?' from a banked seed packet':seeds?.source==='nursery'?' from the nursery':'';
-    commit(next,tool==='erase'?'Piece removed.':'Placed '+data[tool][variant][0]+source+'.',nextFarm);
+    const msg=tool==='erase'?'Piece removed.':'Placed '+data[tool][variant][0]+source+'.';
+    if(o&&tool!=='erase'){
+     requestReplacement(i,o,next,nextFarm,seeds,msg,keyboard,hadTileFocus);
+     return;
+    }
+    select();commit(next,msg,nextFarm);
    }
   }
  }
+ restorePickFocus(i,keyboard,hadTileFocus);
+}
+function requestReplacement(i,old,next,nextFarm,seeds,msg,keyboard,hadTileFocus){
+ const dialog=$('replacement-dialog');
+ if(dialog.open||dialog.onclose)return;
+ // Replacing a piece is a single transaction, not Remove followed by Build.
+ // Capture the exact layout/farm being previewed; never spend a seed or trim
+ // charge before the player confirms, nor apply a stale pending candidate.
+ const previous=board,previousFarm=farm,previousMode=mode,previousTool=tool,previousVariant=variant,previousHabitat=habitats[mode];
+ const oldLabel=data[old.t][old.v][0],newLabel=data[tool][variant][0];
+ $('replacement-title').textContent='Replace '+oldLabel+'?';
+ let detail='This will replace '+oldLabel+' with '+newLabel+'.';
+ if(old.t==='bed'){
+  detail+=' The existing '+(old.g>=1?'mature crop':('crop ('+cropStatus(old.g)+')'))+' will be removed without harvesting or collecting seeds.';
+ }
+ if(mode==='steward'&&old.t==='battery'){
+  const before=sim.budget(board,loops(board),farm,previousHabitat);
+  const after=sim.budget(next,loops(next),nextFarm,previousHabitat);
+  if(after.charge<before.charge)detail+=' Stored energy will fall from '+Math.round(before.charge)+' → '+Math.round(after.charge)+' Wh.';
+ }
+ if(seeds?.source==='bank')detail+=' This uses one banked seed packet.';
+ $('replacement-detail').textContent=detail+' Undo restores the previous part and farm state.';
+ $('replacement-confirm').textContent='Replace with '+newLabel;
+ dialog.returnValue='';
+ dialog.onclose=()=>{
+  dialog.onclose=null;
+  if(dialog.returnValue!=='replace'){notice('Replacement cancelled. Existing part kept.');return;}
+  if(board!==previous||farm!==previousFarm||mode!==previousMode||tool!==previousTool||variant!==previousVariant||habitats[mode]!==previousHabitat||watch){
+   notice('The greenhouse changed. Choose the tile again to replace its part.');return;
+  }
+  selected=i;focus=i;commit(next,msg,nextFarm);restorePickFocus(i,keyboard,hadTileFocus);
+ };
+ dialog.showModal();
+}
+function restorePickFocus(i,keyboard,hadTileFocus){
  // Redrawing the board replaces the clicked rect. Restore its focus only
  // if the browser gave it focus, and let the guide own its camera and focus.
  if(!keyboard&&(!hadTileFocus||document.body.classList.contains('guided')))return;

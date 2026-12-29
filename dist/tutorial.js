@@ -246,8 +246,8 @@ if(typeof document !== 'undefined') (() => {
   };
   document.addEventListener('fullscreenchange',syncFullscreen);
   document.addEventListener('keydown',e=>{
-    // Let the part or habitat picker close before Escape can exit the expanded view.
-    if(!e.defaultPrevented && e.key==='Escape' && game.classList.contains('pseudo-fullscreen') && !get('field-dialog').open){
+    // Let the part/habitat picker or replacement decision close before Escape can exit the expanded view.
+    if(!e.defaultPrevented && e.key==='Escape' && game.classList.contains('pseudo-fullscreen') && !get('field-dialog').open&&!get('replacement-dialog').open){
       game.classList.remove('pseudo-fullscreen');
       syncFullscreen();
       fs.focus();
