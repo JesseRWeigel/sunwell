@@ -572,3 +572,40 @@ test('Steward tank inspector previews the consequences of stocking changes befor
  assert.doesNotMatch(inspect().lines.join(' '),/nutrients delivered\/day|Next 6 hours with that change/);
  assert.doesNotMatch(inspect('creative').lines.join(' '),/If reduced|Next 6 hours with that change/);
 });
+
+test('Steward filter inspector shows filtration gains against extra power and actual six-hour crop outcomes',()=>{
+ const fs=require('node:fs'),vm=require('node:vm');
+ const src=fs.readFileSync(require.resolve('../dist/greenhouse.js'),'utf8');
+ const fn=src.slice(src.indexOf('function detail(){'),src.indexOf('function refresh(){'));
+ const board=make({fish:'trout',bed:'tomato',battery:true}),farm={...s.fresh(),achieved:{loop:true}};
+ const inspect=(mode='steward')=>{
+  let lines;
+  const box={querySelectorAll:()=>[],append(){}};
+  vm.runInNewContext(fn+'\ndetail()',{
+   $:()=>box,board,farm,mode,selected:18,habitats:{steward:'mountain',creative:'mountain'},sim:s,loops:g.loops,energy:g.energy,
+   advanceHours:6,watery:o=>['tank','pipe','filter','bed'].includes(o.t),renderInspectShortcut(){},
+   data:{filter:{clay:['Clay media','Filter'],moving:['Moving bed','Filter']}},
+   listStats:info=>{lines=Array.from(info);return {};},document:{createElement:()=>({})},
+   locked:(t,v)=>mode==='steward'&&s.rules[t][v].unlock&&!farm.achieved[s.rules[t][v].unlock]
+  });
+  return lines.join(' ');
+ };
+ const original=structuredClone({board,farm});
+ assert.match(inspect(),/Replacing with Moving bed: 8 → 16 filtration capacity · 34 → 42 W pump demand/);
+ assert.match(inspect(),/Next 6 hours with that change: 1 bed grows more, 0 grow less · 6 → 6 hours of circulation/);
+ assert.deepEqual({board,farm},original);
+ // More filtration is not necessarily better: at night the pump loses an hour
+ // and a lightly stocked goldfish loop gets no benefit from extra capacity.
+ board[9]=g.item('tank','goldfish');board[17]=g.item('bed','lettuce');
+ farm.hour=18;farm.charge=120;
+ assert.match(inspect(),/Next 6 hours with that change: 0 beds grow more, 1 grows less · 6 → 4 hours of circulation/);
+ board[18]=g.item('filter','moving');
+ assert.match(inspect(),/Replacing with Clay media: 16 → 8 filtration capacity · 28 → 20 W pump demand/);
+ assert.match(inspect(),/Next 6 hours with that change: 1 bed grows more, 0 grow less · 4 → 6 hours of circulation/);
+ board[18]=g.item('filter','clay');farm.achieved={};
+ assert.doesNotMatch(inspect(),/Replacing with/);
+ farm.achieved={loop:true};board[10]=null;
+ assert.doesNotMatch(inspect(),/Replacing with/);
+ board[10]=g.item('pipe','copper');
+ assert.doesNotMatch(inspect('creative'),/Replacing with/);
+});
