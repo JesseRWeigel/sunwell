@@ -612,6 +612,27 @@ function detail(){renderInspectShortcut();const o=board[selected];const box=$('o
   }
   info.push('Next '+advanceHours+' hours vs. removing this lantern: '+more+' bed'+(more===1?' grows':'s grow')+' more, '+less+(less===1?' grows':' grow')+' less.');
   info.push('Storage after '+advanceHours+' hours: '+Math.round(withLamp.next.charge)+' Wh with it · '+Math.round(noLamp.next.charge)+' Wh without.');
+ }else if(mode==='steward'&&['solar','battery'].includes(o.t)){
+  const habitat=habitats.steward,water=loops(board),without=board.slice();
+  without[selected]=null;
+  // Removing a rack can discard stored energy above the remaining capacity,
+  // and removing a panel can affect the following night even in daylight.
+  const installed=sim.budget(board,water,farm,habitat);
+  const removed=sim.budget(without,water,farm,habitat);
+  if(o.t==='battery'){
+   info.push('Removing this rack now: '+installed.capacity+' → '+removed.capacity+' Wh capacity · '+Math.round(installed.charge)+' → '+Math.round(removed.charge)+' Wh stored.');
+  }else{
+   const daytime={...farm,hour:8};
+   info.push('Removing this panel now: '+sim.budget(board,water,daytime,habitat).solar+' → '+sim.budget(without,water,daytime,habitat).solar+' W daytime solar.');
+  }
+  if(water.wet.size){
+   const original=sim.advance(board,water,farm,habitat,advanceHours);
+   const projected=sim.advance(without,water,farm,habitat,advanceHours);
+   info.push('Next '+advanceHours+' hours: '+(advanceHours-original.stalled)+' → '+(advanceHours-projected.stalled)+' hours of circulation · '+Math.round(original.next.charge)+' → '+Math.round(projected.next.charge)+' Wh left in storage.');
+   const before=sim.overnightOutlook(board,water,farm,habitat);
+   const after=sim.overnightOutlook(without,water,farm,habitat);
+   info.push((before.current?'Until dawn: ':'Tonight: ')+before.powered+' → '+after.powered+' of '+before.hours+' hours of circulation · '+before.dawnCharge+' → '+after.dawnCharge+' Wh left at dawn.');
+  }
  }else if(mode==='creative'&&watery(o)){
   const connected=loops(board).wet.has(selected);
   info.push(!connected?'Not part of a filtered return loop.':energy(board)>0?'Water is circulating through this part.':'Return loop connected. Add solar to circulate water.');

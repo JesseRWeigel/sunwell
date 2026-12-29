@@ -609,3 +609,37 @@ test('Steward filter inspector shows filtration gains against extra power and ac
  board[10]=g.item('pipe','copper');
  assert.doesNotMatch(inspect('creative'),/Replacing with/);
 });
+
+test('Steward power inspector predicts losing a panel or storage rack without changing the farm',()=>{
+ const fs=require('node:fs'),vm=require('node:vm');
+ const src=fs.readFileSync(require.resolve('../dist/greenhouse.js'),'utf8');
+ const fn=src.slice(src.indexOf('function detail(){'),src.indexOf('function refresh(){'));
+ const board=make({battery:true}),farm={...s.fresh(),hour:18,charge:120};
+ const inspect=(selected,mode='steward')=>{
+  let lines;
+  const box={querySelectorAll:()=>[],append(){}};
+  vm.runInNewContext(fn+'\ndetail()',{
+   $:()=>box,board,farm,mode,selected,habitats:{steward:'mountain',creative:'mountain'},sim:s,loops:g.loops,energy:g.energy,
+   advanceHours:6,watery:o=>['tank','pipe','filter','bed'].includes(o.t),renderInspectShortcut(){},
+   data:{solar:{silicon:['Salvaged silicon','Solar']},battery:{starter:['Cell rack','Battery']}},
+   listStats:info=>{lines=Array.from(info);return {};},document:{createElement:()=>({})}
+  });
+  return lines.join(' ');
+ };
+ const original=structuredClone({board,farm});
+ assert.match(inspect(14),/Removing this rack now: 280 → 0 Wh capacity · 120 → 0 Wh stored/);
+ assert.match(inspect(14),/Next 6 hours: 6 → 0 hours of circulation/);
+ assert.match(inspect(14),/Until dawn: 6 → 0 of 12 hours of circulation/);
+ assert.match(inspect(13),/Removing this panel now: 85 → 0 W daytime solar/);
+ assert.match(inspect(13),/Next 6 hours: 6 → 6 hours of circulation/);
+ assert.deepEqual({board,farm},original);
+ farm.hour=8;farm.charge=0;
+ assert.match(inspect(13),/Next 6 hours: 6 → 0 hours of circulation/);
+ assert.match(inspect(13),/Tonight: 12 → 0 of 12 hours of circulation/);
+ // If another rack remains, charge is preserved up to the surviving capacity.
+ board[15]=g.item('battery','starter');farm.charge=400;
+ assert.match(inspect(14),/560 → 280 Wh capacity · 400 → 280 Wh stored/);
+ assert.doesNotMatch(inspect(14,'creative'),/Removing this rack now/);
+ board[10]=null;
+ assert.doesNotMatch(inspect(14),/hours of circulation/);
+});
