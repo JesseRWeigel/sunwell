@@ -78,7 +78,8 @@ function energy(a){return a.reduce((n,o)=>n+(o?.t==='solar'?{silicon:2,glass:1,t
 function mature(a,habitat='mountain'){const water=loops(a,habitat);return a.map((o,i)=>o?.t==='bed'&&o.g<1&&water.growth.has(i)&&energy(a)>0?{...o,g:Math.min(1,o.g+({lettuce:.3,basil:.23,tomato:.16,flower:.21}[o.v])*water.growth.get(i)*Math.min(1,energy(a)/2))}:o);}
 const advanceHours=6;
 const cropStatus=g=>g>=1?'Mature and ready to harvest':Math.min(99,Math.round(g*100))+'% grown';
-function describeAdvance(board,{layout,next,stalled}){
+function describeAdvance(board,{layout,next,stalled},water=loops(board)){
+ if(!water.wet.size)return 'Next '+advanceHours+' hours: No filtered return loop · '+next.charge+' Wh left in storage.';
  const growing=layout.filter((o,i)=>o?.t==='bed'&&o.g>board[i].g).length;
  return 'Next '+advanceHours+' hours: '+(growing===0?'no crops grow':growing===1?'1 bed grows':growing+' beds grow')+
   (stalled?' · circulation off for '+stalled+' of '+advanceHours+' hours':'')+' · '+next.charge+' Wh left in storage.';
@@ -507,8 +508,8 @@ function fieldStatus(){
  document.querySelector('.game-title .over').textContent=sim.habitats[habitats[mode]].name.toUpperCase();
  if(!isSteward)return;
  const water=loops(board),b=sim.budget(board,water,farm,habitats.steward);
- if(water.wet.size){
-  forecast.textContent=describeAdvance(board,sim.advance(board,water,farm,habitats.steward,advanceHours));
+ if(water.wet.size||b.capacity){
+  forecast.textContent=describeAdvance(board,sim.advance(board,water,farm,habitats.steward,advanceHours),water);
   forecast.hidden=false;
   $('grow').setAttribute('aria-describedby',forecast.id);
  }
@@ -794,7 +795,7 @@ $('grow').onclick=()=>{
  if(mode==='steward'){
   const water=loops(board),next=sim.advance(board,water,farm,habitats.steward,advanceHours);
   const dry=board.filter((o,i)=>o?.t==='bed'&&o.g<1&&!water.wet.has(i)).length;
-  const message=next.grown?'Time passed. Connected crops grew.':next.stalled?'Time passed. Check pump power and the return loop.':dry?'Time passed.':'Time passed. No crops needed growth.';
+  const message=!water.wet.size?'Time passed. No filtered return loop.'+(board.some(o=>o?.t==='battery')?' Stored energy: '+Math.round(farm.charge)+' → '+next.next.charge+' Wh.':''):next.grown?'Time passed. Connected crops grew.':next.stalled?'Time passed. Check pump power and the return loop.':dry?'Time passed.':'Time passed. No crops needed growth.';
   const warning=dry===1?' An immature bed is not connected to a filtered return loop.':dry?' '+dry+' immature beds are not connected to filtered return loops.':'';
   commit(next.layout,message+warning,next.next);return;
  }
