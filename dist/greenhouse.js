@@ -334,7 +334,7 @@ function svg(){const board=showcase?showcaseBoard:currentBoard();const l=loops(b
  }
  s+='<g pointer-events="none" aria-hidden="true">'+pipes+flow+fittings+'</g>';
  for(let i=0;i<board.length;i++)if(board[i])s+=sprite(i,board[i],powered&&l.wet.has(i));
- const lamps=(b?b.lampsOn:powered)?board.flatMap((o,i)=>o?.t==='lamp'?[[...center(i),o.v]]:[]):[];
+ const lamps=(b?b.lampsOn:powered)?board.flatMap((o,i)=>o?.t==='lamp'&&(!b||sim.lampEnabled(o))?[[...center(i),o.v]]:[]):[];
  s+=evening(lamps,l.wet,board);
  // Watch is a non-editable view, even if a build tool was active on entry.
  if(!watch)for(let i=0;i<board.length;i++){const [x,y]=center(i),o=board[i];s+='<rect class="tile '+(i===selected?'sel':'')+'" x="'+(x-C/2+3)+'" y="'+(y-R/2+3)+'" width="'+(C-6)+'" height="'+(R-6)+'" rx="8" tabindex="'+(i===focus?0:-1)+'" data-tile="'+i+'" role="button" aria-label="'+(o?data[o.t][o.v][0]:'Empty tile')+', row '+(Math.floor(i/W)+1)+', column '+(i%W+1)+'"/>'}
@@ -608,19 +608,23 @@ $('inspect-shortcut').onclick=()=>{$('infoTitle').focus({preventScroll:true});$(
 function detail(){renderInspectShortcut();const o=board[selected];const box=$('observe');box.querySelectorAll('.crop,.inspect-stats').forEach(e=>e.remove());if(selected<0){$('infoTitle').textContent='Your greenhouse';$('info').textContent='Pick a part from the workbench, or inspect a tile.';return;}
  $('infoTitle').textContent=o?data[o.t][o.v][0]:'Empty floor';$('info').textContent=o?data[o.t][o.v][1]:'Pick something from the build palette and place it on this tile.';
  if(o){const info=sim.stats(o.t,o.v,habitats[mode]);if(mode==='steward'&&o.t==='lamp'){
-  const water=loops(board),habitat=habitats.steward;
-  const without=board.slice();without[selected]=null;
-  // Lanterns do not change water topology. Compare the same six-hour
-  // simulation, including overlap, pump priority and battery depletion.
-  const withLamp=sim.advance(board,water,farm,habitat,advanceHours);
-  const noLamp=sim.advance(without,water,farm,habitat,advanceHours);
+  const water=loops(board),habitat=habitats.steward,enabled=sim.lampEnabled(o);
+  const on=board.slice(),off=board.slice();
+  on[selected]={...o,enabled:true};off[selected]={...o,enabled:false};
+  // The switch leaves the hardware in place. Preview both switch positions
+  // with the real hourly simulation, including overlap and pump priority.
+  const withLamp=sim.advance(on,water,farm,habitat,advanceHours);
+  const noLamp=sim.advance(off,water,farm,habitat,advanceHours);
   let more=0,less=0;
   for(const [i,part] of board.entries())if(part?.t==='bed'){
    const diff=withLamp.layout[i].g-noLamp.layout[i].g;
    if(diff>1e-9)more++;else if(diff< -1e-9)less++;
   }
-  info.push('Next '+advanceHours+' hours vs. removing this lantern: '+more+' bed'+(more===1?' grows':'s grow')+' more, '+less+(less===1?' grows':' grow')+' less.');
-  info.push('Storage after '+advanceHours+' hours: '+Math.round(withLamp.next.charge)+' Wh with it · '+Math.round(noLamp.next.charge)+' Wh without.');
+  info.push(enabled?'Enabled · automatically lights at night when sufficient power is available.':'Switched off · no electricity drawn at night.');
+  info.push('Next '+advanceHours+' hours with this lantern enabled vs. switched off: '+more+' bed'+(more===1?' grows':'s grow')+' more, '+less+(less===1?' grows':' grow')+' less.');
+  info.push('Storage after '+advanceHours+' hours: '+Math.round(withLamp.next.charge)+' Wh enabled · '+Math.round(noLamp.next.charge)+' Wh switched off.');
+  const onNight=sim.overnightOutlook(on,water,farm,habitat),offNight=sim.overnightOutlook(off,water,farm,habitat);
+  if(onNight)info.push((onNight.current?'Until dawn':'Tonight')+': '+onNight.powered+' / '+onNight.hours+' hours of circulation enabled · '+offNight.powered+' / '+offNight.hours+' hours switched off.');
  }else if(mode==='steward'&&['solar','battery'].includes(o.t)){
   const habitat=habitats.steward,water=loops(board),without=board.slice();
   without[selected]=null;
@@ -727,6 +731,16 @@ function detail(){renderInspectShortcut();const o=board[selected];const box=$('o
    }
   }
  }box.append(listStats(info,'inspect-stats'));}
+ if(mode==='steward'&&o?.t==='lamp'){
+  const i=selected,enabled=sim.lampEnabled(o);
+  const b=document.createElement('button');b.type='button';b.className='crop';b.textContent=enabled?'Switch lantern off':'Enable night light';
+  b.onclick=()=>{
+   if(board[i]!==o||mode!=='steward')return;
+   const restoreFocus=document.activeElement===b;const next=board.slice();next[i]={...o,enabled:!enabled};
+   commit(next,enabled?'Lantern switched off. No power will be drawn by it tonight.':'Lantern enabled. It will light at night when sufficient power is available.');
+   if(restoreFocus)box.querySelector('button.crop')?.focus({preventScroll:true});
+  };box.append(b);
+ }
  if(mode==='steward'&&o?.t==='tank'){
   const i=selected,light=sim.stockDensity(o)===.5;
   const b=document.createElement('button');b.type='button';b.className='crop';b.textContent=light?'Return to standard stocking':'Reduce to light stocking';

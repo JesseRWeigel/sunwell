@@ -72,11 +72,14 @@ function cropJournalSummary(value){
 const atNight=hour=>hour<6||hour>=18;
 const gridWidth=8;
 const lampReach=2;
+const lampEnabled=o=>o?.t==='lamp'&&o.enabled!==false;
 function cropLight(board,position,darkness,lampsOn){
  if(!darkness)return {factor:1,label:'Daylight'};
- const near=board.some((o,i)=>o?.t==='lamp'&&Math.abs(i%gridWidth-position%gridWidth)+Math.abs(Math.floor(i/gridWidth)-Math.floor(position/gridWidth))<=lampReach);
+ const withinReach=i=>Math.abs(i%gridWidth-position%gridWidth)+Math.abs(Math.floor(i/gridWidth)-Math.floor(position/gridWidth))<=lampReach;
+ const near=board.some((o,i)=>lampEnabled(o)&&withinReach(i));
  if(near&&lampsOn)return {factor:1,label:'Powered night light'};
- return {factor:.5,label:near?'Nearby lantern is off':'Unlit at night'};
+ const switchedOff=board.some((o,i)=>o?.t==='lamp'&&o.enabled===false&&withinReach(i));
+ return {factor:.5,label:near?'Nearby lantern is off':switchedOff?'Nearby lantern switched off':'Unlit at night'};
 }
 const sum=(list,fn)=>list.reduce((n,i)=>n+fn(i),0);
 const r=o=>rules[o.t][o.v];
@@ -91,7 +94,7 @@ function budget(board,water,state,habitat='mountain'){
  const pumpPart=o=>o?.t==='tank'||o?.t==='filter';
  const pump=sum(items.filter(pumpPart),o=>r(o).watts);
  const unconnectedPump=board.reduce((n,o,i)=>n+(pumpPart(o)&&!water.wet.has(i)?r(o).watts:0),0);
- const lamps=darkness?sum(items.filter(o=>o.t==='lamp'),o=>r(o).watts):0;
+ const lamps=darkness?sum(items.filter(lampEnabled),o=>r(o).watts):0;
  const charge=Math.max(0,Math.min(state.charge,capacity));
  const pumpOn=pump>0&&solar+charge>=pump;
  const lampsOn=lamps>0&&(!pump||pumpOn)&&solar+charge-(pumpOn?pump:0)>=lamps;
@@ -201,7 +204,7 @@ function stats(t,v,habitat='mountain'){
  if(t==='lamp')return [a.watts+' W at night','Supports beds within 2 tile steps at night','Pump gets power first'];
  return ['0 W draw','Same flow as the other finishes'];
 }
-const api={rules,habitats,milestones,fresh,readSeedBank,tankWaste,stockDensity,seedAvailability,plantCrop,seedBankSummary,readCropJournal,recordCrop,cropJournalSummary,atNight,cropLight,budget,advance,overnightOutlook,stats,loopConditions,nightPumpWarning,powerSummary};
+const api={rules,habitats,milestones,fresh,readSeedBank,tankWaste,stockDensity,seedAvailability,plantCrop,seedBankSummary,readCropJournal,recordCrop,cropJournalSummary,atNight,cropLight,lampEnabled,budget,advance,overnightOutlook,stats,loopConditions,nightPumpWarning,powerSummary};
 if(typeof module!=='undefined')module.exports=api;
 else root.sunwellSystems=api;
 })(globalThis);
