@@ -739,3 +739,35 @@ test('Steward inspection explains the cost of each disconnected powered part bef
  assert.match(inspect(30),/Disconnected equipment: 20 W/);
  assert.doesNotMatch(inspect(30),/hours of circulation/);
 });
+
+test('Steward connected pipe inspector previews which beds lose circulation if the return path is removed',()=>{
+ const fs=require('node:fs'),vm=require('node:vm');
+ const source=fs.readFileSync(require.resolve('../dist/greenhouse.js'),'utf8');
+ const fn=source.slice(source.indexOf('function detail(){'),source.indexOf('function refresh(){'));
+ const board=make({battery:true}),farm={...s.fresh(),hour:18,charge:120};
+ for(const [i,t,v] of [[30,'tank','goldfish'],[31,'pipe','copper'],[38,'bed','lettuce'],[39,'filter','clay']])board[i]=g.item(t,v);
+ function inspect(selected,mode='steward'){
+  let lines;
+  const box={querySelectorAll:()=>[],append(){}};
+  vm.runInNewContext(fn+'\ndetail()',{
+   $:()=>box,board,farm,mode,selected,habitats:{steward:'mountain',creative:'mountain'},sim:s,loops:g.loops,energy:g.energy,
+   advanceHours:6,watery:o=>['tank','pipe','filter','bed'].includes(o.t),renderInspectShortcut(){},
+   data:{pipe:{copper:['Copper finish','Pipe']}},listStats:info=>{lines=Array.from(info);return {};},document:{createElement:()=>({})}
+  });
+  return lines.join(' ');
+ }
+ const before=structuredClone({board,farm});
+ assert.match(inspect(10),/Removing this pipe: 1 of 2 connected beds loses its filtered return path/);
+ assert.match(inspect(10),/Disconnected pump demand: 0 → 20 W/);
+ assert.deepEqual({board,farm},before);
+ assert.doesNotMatch(inspect(10,'creative'),/Removing this pipe/);
+ board[31]=null;
+ assert.match(inspect(10),/1 of 1 connected beds loses its filtered return path/);
+ assert.match(inspect(10),/20 → 40 W/);
+ board[9]=null;
+ assert.doesNotMatch(inspect(10),/Removing this pipe/);
+ // A second short return path permits a pipe to be removed without losing a bed.
+ board[9]=g.item('tank','goldfish');
+ board[8]=g.item('pipe','copper');board[16]=g.item('filter','clay');
+ assert.match(inspect(10),/Removing this pipe: no connected beds lose their filtered return path/);
+});

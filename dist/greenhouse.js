@@ -662,6 +662,17 @@ function detail(){renderInspectShortcut();const o=board[selected];const box=$('o
     info.push('Next '+advanceHours+' hours: '+(advanceHours-original.stalled)+' → '+(advanceHours-projected.stalled)+' hours of circulation · '+Math.round(original.next.charge)+' → '+Math.round(projected.next.charge)+' Wh left in storage if removed.');
    }
   }
+  if(o.t==='pipe'&&link){
+   // A return may have redundant paths, so count only beds that would
+   // actually become disconnected and identify newly wasted pump demand.
+   const without=board.slice();without[selected]=null;
+   const remaining=loops(without);
+   const connected=board.filter((part,i)=>part?.t==='bed'&&water.wet.has(i)).length;
+   const lost=board.filter((part,i)=>part?.t==='bed'&&water.wet.has(i)&&!remaining.wet.has(i)).length;
+   const removed=sim.budget(without,remaining,farm,habitats.steward);
+   info.push('Removing this pipe: '+(lost?lost+' of '+connected+' connected beds '+(lost===1?'loses its':'lose their')+' filtered return path':'no connected beds lose their filtered return path')+'.');
+   info.push('Disconnected pump demand: '+budget.unconnectedPump+' → '+removed.unconnectedPump+' W.');
+  }
   if(o.t==='tank'){
    const light=sim.stockDensity(o)===.5;
    info.push((light?'Light':'Standard')+' stocking · '+sim.tankWaste(o)+' actual waste units/day. Pump demand unchanged.');
