@@ -499,32 +499,46 @@ test('Steward lantern inspector compares real next-step crop growth and battery 
  const fn=src.slice(src.indexOf('function detail(){'),src.indexOf('function refresh(){'));
  const board=make({battery:true,lamps:1});
  const farm={...s.fresh(),hour:18,charge:280};
- let info;
+ let info,children,change;
  const inspect=(selected=24,mode='steward')=>{
-  const node={querySelectorAll:()=>[],append(){}};
+  children=[];change=null;
+  const node={querySelectorAll:()=>[],append(el){children.push(el);}};
   vm.runInNewContext(fn+'\ndetail()',{
    $:()=>node,board,farm,mode,selected,habitats:{steward:'mountain',creative:'mountain'},sim:s,loops:g.loops,energy:g.energy,
    advanceHours:6,cropStatus:g.cropStatus,watery:o=>['tank','pipe','filter','bed'].includes(o.t),
    renderInspectShortcut(){},data:{lamp:{amber:['Amber lantern','Light'],jade:['Jade lantern','Light']}},
-   listStats:lines=>{info=Array.from(lines);return {};}, document:{createElement:()=>({})}
+   listStats:lines=>{info=Array.from(lines);return {};}, document:{createElement:()=>({}),activeElement:null}, commit:(next,msg)=>{change={next,msg};}
   });
   return info.join(' ');
  };
  const before=structuredClone({board,farm});
- assert.match(inspect(),/Next 6 hours vs\. removing this lantern: 1 bed grows more, 0 grow less/);
- assert.match(inspect(),/124 Wh with it · 160 Wh without/);
+ assert.match(inspect(),/Next 6 hours with this lantern enabled vs\. switched off: 1 bed grows more, 0 grow less/);
+ assert.match(inspect(),/124 Wh enabled · 160 Wh switched off/);
  assert.deepEqual({board,farm},before);
+ assert.match(inspect(),/Until dawn: 11 \/ 12 hours of circulation enabled · 12 \/ 12 hours switched off/);
+ let button=children.find(el=>el.className==='crop');
+ assert.equal(button.textContent,'Switch lantern off');button.onclick();
+ assert.equal(change.next[24].enabled,false);
+ assert.equal(change.next[24].t,'lamp');
+ assert.deepEqual({board,farm},before);
+ board[24]=change.next[24];
+ assert.match(inspect(),/Switched off · no electricity drawn/);
+ button=children.find(el=>el.className==='crop');
+ assert.equal(button.textContent,'Enable night light');button.onclick();
+ assert.equal(change.next[24].enabled,true);
+ board[24]=change.next[24];
  // Doubled coverage cannot benefit the same bed twice, and still consumes charge.
  board[25]=g.item('lamp','jade');
  assert.match(inspect(),/0 beds grow more, 0 grow less/);
- assert.match(inspect(),/88 Wh with it · 124 Wh without/);
+ assert.match(inspect(),/88 Wh enabled · 124 Wh switched off/);
  // This second lantern tips the pump into an outage and hurts the bed.
  farm.charge=156;
  assert.match(inspect(),/0 beds grow more, 1 grows less/);
  farm.hour=8;
  assert.match(inspect(),/0 beds grow more, 0 grow less/);
- assert.match(inspect(),/280 Wh with it · 280 Wh without/);
+ assert.match(inspect(),/280 Wh enabled · 280 Wh switched off/);
  assert.doesNotMatch(inspect(24,'creative'),/Next 6 hours/);
+ assert.equal(children.some(el=>el.className==='crop'),false);
 });
 
 test('Steward tank inspector previews the consequences of stocking changes before committing',()=>{
@@ -770,4 +784,59 @@ test('Steward connected pipe inspector previews which beds lose circulation if t
  board[9]=g.item('tank','goldfish');
  board[8]=g.item('pipe','copper');board[16]=g.item('filter','clay');
  assert.match(inspect(10),/Removing this pipe: no connected beds lose their filtered return path/);
+});
+
+test('Stewardship can switch lanterns off without demolishing them, preserving overnight pump power',()=>{
+ const a=make({battery:true,lamps:1}),state={...s.fresh(),hour:18,charge:280},water=g.loops(a);
+ const original=structuredClone({a,state});
+ assert.equal(s.budget(a,water,state).lamps,6,'existing and new lanterns are enabled by default');
+ assert.equal(s.overnightOutlook(a,water,state,'mountain').powered,11);
+ const off=a.slice();
+ off[24]={...off[24],enabled:false};
+ const budget=s.budget(off,water,state,'mountain');
+ assert.equal(budget.lamps,0);
+ assert.equal(budget.lampsOn,false);
+ assert.deepEqual(budget.tileStats.get(17).light,{factor:.5,label:'Nearby lantern switched off'});
+ assert.equal(s.overnightOutlook(off,water,state,'mountain').powered,12);
+ const step=s.advance(off,water,state,'mountain',12);
+ assert.equal(step.next.charge,40);
+ assert.equal(step.next.achieved.night,true);
+ assert.equal(step.layout[24].enabled,false);
+ assert.deepEqual({a,state},original,'switch preview does not change the existing farm');
+ off[25]=g.item('lamp','jade');
+ const mixed=s.budget(off,water,state,'mountain');
+ assert.equal(mixed.lamps,6,'a switched-off lantern beside an enabled one does not draw power');
+ assert.equal(mixed.tileStats.get(17).light.factor,1);
+ const low=s.budget(off,water,{...state,charge:20},'mountain');
+ assert.equal(low.tileStats.get(17).light.label,'Nearby lantern is off');
+ assert.equal(s.budget(off,water,{...state,hour:8},'mountain').tileStats.get(17).light.factor,1);
+});
+
+test('the terrace renderer lights only enabled Stewardship lanterns and keeps switched-off fixtures in view',()=>{
+ const fs=require('node:fs'),vm=require('node:vm');
+ const src=fs.readFileSync(require.resolve('../dist/greenhouse.js'),'utf8');
+ const fn=src.slice(src.indexOf('function svg(){'),src.indexOf('function tint(){'));
+ const board=make({battery:true,lamps:2});
+ board[24]={...board[24],enabled:false};
+ board[25]={...board[25],v:'jade'};
+ const farm={...s.fresh(),hour:18,charge:280};
+ const render=mode=>{
+  let lamps,parts=[];
+  const scene={querySelector:()=>null};
+  vm.runInNewContext(fn+'\nsvg()',{
+    mode,farm,habitats:{steward:'mountain',creative:'mountain'},
+    currentBoard:()=>board,showcase:false,loops:g.loops,sim:s,energy:g.energy,
+    backdrop:()=>'',window:{},stoneDetail:'',overlookTerrain:'',normalTerrain:'',
+    center:i=>[i%8,Math.floor(i/8)],ellipse:()=>'',watery:o=>o&&['tank','pipe','filter','bed'].includes(o.t),
+    neighbors:g.neighbors,plumbing:()=>['',''],pipeMaterials:{copper:['','','','']},
+    sprite:(i,o)=>{parts.push(i);return '';},evening:points=>{lamps=Array.from(points,p=>Array.from(p));return '';},
+    watch:true,S:scene,$:()=>({}),tint(){}
+  });
+  return {lamps,parts};
+ };
+ const steward=render('steward');
+ assert.deepEqual(steward.lamps,[[1,3,'jade']]);
+ assert.ok(steward.parts.includes(24),'disabled decoration stays rendered');
+ const creative=render('creative');
+ assert.deepEqual(creative.lamps,[[0,3,'amber'],[1,3,'jade']]);
 });
