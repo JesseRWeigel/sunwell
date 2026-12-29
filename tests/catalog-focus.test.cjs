@@ -22,7 +22,7 @@ const sim=require('../dist/systems.js'),g=require('../dist/greenhouse.js');
 function catalog(t,board,farm,mode='steward',habitat='mountain'){
  const fake=()=>({children:[],append(...nodes){this.children.push(...nodes);},replaceChildren(){this.children=[];}});
  const cards=fake(),title=fake(),field={open:false,showModal(){}};
- const context={sim,board,farm,mode,habitats:{[mode]:habitat},loops:g.loops,item:g.item,field,
+ const context={sim,board,farm,mode,advanceHours:6,habitats:{[mode]:habitat},loops:g.loops,item:g.item,field,
   data:{battery:{starter:['Cell rack',''],bank:['Stacked bank','']},solar:{silicon:['Salvaged silicon',''],glass:['Solar glass',''],tandem:['Tandem tile','']}},
   names:{battery:'Battery',solar:'Solar'},$:id=>id==='field-cards'?cards:title,
   document:{createElement:fake},thumbnail:fake,listStats:lines=>Array.from(lines),locked:()=>false};
@@ -51,7 +51,7 @@ test('Stewardship power cards forecast actual connected-loop circulation before 
  assert.match(catalog('battery',full,farm)[0].join(' '),/No empty tile/);
  assert.doesNotMatch(catalog('battery',board,farm,'creative')[0].join(' '),/If added/);
  board[10]=null;
- assert.doesNotMatch(catalog('battery',board,farm)[0].join(' '),/If added/);
+ assert.match(catalog('battery',board,farm)[0].join(' '),/If added to an empty tile:.*Wh left in storage/);
 });
 
 function habitatCards(board,farm,mode='steward',habitat='mountain'){
@@ -124,4 +124,19 @@ test('habitat changes participate in Undo without reverting the preceding build'
   assert.equal(c.board,board);
   assert.equal(nodes.undo.disabled,true);
  }
+});
+
+test('power cards preview charging before a filtered return loop exists',()=>{
+ const board=Array(40).fill(null),farm=sim.fresh();
+ board[13]=g.item('solar','silicon');
+ const before=structuredClone({board,farm});
+ assert.match(catalog('battery',board,farm)[0].join(' '),/If added to an empty tile: next 6 hours.*0 → 280 Wh left in storage/);
+ assert.match(catalog('battery',board,{...farm,hour:18})[0].join(' '),/0 → 0 Wh left in storage/);
+ assert.doesNotMatch(catalog('solar',board,farm)[0].join(' '),/If added/);
+ assert.deepEqual({board,farm},before);
+ board[13]=null;board[14]=g.item('battery','starter');
+ assert.match(catalog('solar',board,farm)[0].join(' '),/0 → 280 Wh left in storage/);
+ board[9]=g.item('tank','goldfish');
+ assert.match(catalog('solar',board,{...farm,hour:17})[0].join(' '),/0 → 5 Wh left in storage/);
+ assert.doesNotMatch(catalog('solar',board,farm,'creative')[0].join(' '),/If added/);
 });

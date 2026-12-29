@@ -441,8 +441,15 @@ function catalogPowerPreview(t,v){
  if(empty<0)return ['No empty tile: replacing a part may change the power outlook.'];
  const water=loops(board),habitat=habitats[mode];
  const before=sim.overnightOutlook(board,water,farm,habitat);
- if(!before)return [];
  const candidate=board.slice();candidate[empty]=item(t,v);
+ if(!before){
+  // A battery can charge before plumbing is finished. Forecast stored
+  // energy with the actual hourly model, without implying circulation.
+  if(!candidate.some(o=>o?.t==='battery'))return [];
+  const original=sim.advance(board,water,farm,habitat,advanceHours).next;
+  const projected=sim.advance(candidate,water,farm,habitat,advanceHours).next;
+  return ['If added to an empty tile: next '+advanceHours+' hours (no filtered return loop) · '+Math.round(original.charge)+' → '+Math.round(projected.charge)+' Wh left in storage.'];
+ }
  const after=sim.overnightOutlook(candidate,water,farm,habitat);
  return ['If added to an empty tile: '+(after.current?'until dawn':'tonight')+' '+before.powered+' → '+after.powered+' of '+after.hours+' hours of circulation · '+after.dawnCharge+' Wh left at dawn.'];
 }
