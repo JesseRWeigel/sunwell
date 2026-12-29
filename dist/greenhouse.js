@@ -640,6 +640,26 @@ function detail(){renderInspectShortcut();const o=board[selected];const box=$('o
     info.push('Next '+advanceHours+' hours with that change: '+more+' bed'+(more===1?' grows':'s grow')+' more, '+less+(less===1?' grows':' grow')+' less.');
    }
   }
+  if(o.t==='filter'&&link){
+   // A higher-capacity filter may drain storage faster and harm growth
+   // elsewhere. Compare a replacement on the same filtered return path.
+   const v=o.v==='clay'?'moving':'clay';
+   if(!locked('filter',v)){
+    const alternative=board.slice();alternative[selected]={...o,v};
+    const habitat=habitats.steward;
+    const projectedBudget=sim.budget(alternative,water,farm,habitat);
+    const projectedLoop=projectedBudget.tileStats.get(selected);
+    const original=sim.advance(board,water,farm,habitat,advanceHours);
+    const projected=sim.advance(alternative,water,farm,habitat,advanceHours);
+    let more=0,less=0;
+    for(const [i,part] of board.entries())if(part?.t==='bed'){
+     const diff=projected.layout[i].g-original.layout[i].g;
+     if(diff>1e-9)more++;else if(diff< -1e-9)less++;
+    }
+    info.push('Replacing with '+data.filter[v][0]+': '+link.room+' → '+projectedLoop.room+' filtration capacity · '+budget.pump+' → '+projectedBudget.pump+' W pump demand.');
+    info.push('Next '+advanceHours+' hours with that change: '+more+' bed'+(more===1?' grows':'s grow')+' more, '+less+(less===1?' grows':' grow')+' less · '+(advanceHours-original.stalled)+' → '+(advanceHours-projected.stalled)+' hours of circulation.');
+   }
+  }
   if(o.t==='bed'){
    const light=sim.cropLight(board,selected,budget.darkness,budget.lampsOn);
    info.push(light.label+' · '+Math.round(light.factor*100)+'% light-related growth rate.');
