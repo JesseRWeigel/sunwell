@@ -82,13 +82,13 @@ function loops(a,habitat='mountain'){const wet=new Set(), growth=new Map(), link
  return {wet,growth,groups,links};}
 function energy(a){return a.reduce((n,o)=>n+(o?.t==='solar'?{silicon:2,glass:1,tandem:3}[o.v]:0),0);}
 function mature(a,habitat='mountain'){const water=loops(a,habitat);return a.map((o,i)=>o?.t==='bed'&&o.g<1&&water.growth.has(i)&&energy(a)>0?{...o,g:Math.min(1,o.g+({lettuce:.3,basil:.23,tomato:.16,flower:.21}[o.v])*water.growth.get(i)*Math.min(1,energy(a)/2))}:o);}
-const advanceHours=6;
 const cropStatus=g=>g>=1?'Mature and ready to harvest':Math.min(99,Math.round(g*100))+'% grown';
-function describeAdvance(board,{layout,next,stalled},water=loops(board)){
- if(!water.wet.size)return 'Next '+advanceHours+' hours: No filtered return loop · '+next.charge+' Wh left in storage.';
+function describeAdvance(board,{layout,next,stalled},water=loops(board),hours=6){
+ const span=hours+(hours===1?' hour':' hours');
+ if(!water.wet.size)return 'Next '+span+': No filtered return loop · '+next.charge+' Wh left in storage.';
  const growing=layout.filter((o,i)=>o?.t==='bed'&&o.g>board[i].g).length;
- return 'Next '+advanceHours+' hours: '+(growing===0?'no crops grow':growing===1?'1 bed grows':growing+' beds grow')+
-  (stalled?' · circulation off for '+stalled+' of '+advanceHours+' hours':'')+' · '+next.charge+' Wh left in storage.';
+ return 'Next '+span+': '+(growing===0?'no crops grow':growing===1?'1 bed grows':growing+' beds grow')+
+  (stalled?' · circulation off for '+stalled+' of '+span:'')+' · '+next.charge+' Wh left in storage.';
 }
 if(typeof module!=='undefined')module.exports={starter,overlook,loops,neighbors,energy,mature,item,key,describeAdvance,samePart,cropStatus,movePart};
 if(typeof document!=='undefined'){
@@ -121,6 +121,8 @@ const write=(k,v,keepPending=true)=>{
 retrySave.onclick=()=>{for(const [k,v] of Array.from(pendingSaves))write(k,v);};
 const settingsKey='sunwell-workshop-1', savedSettings=read(settingsKey);
 let paused=savedSettings?.paused===true;
+const clockSteps=[1,6,12,24];
+let advanceHours=clockSteps.includes(savedSettings?.advanceHours)?savedSettings.advanceHours:6;
 let mode=savedSettings?.mode==='steward'?'steward':'creative';
 let habitats={creative:'mountain',steward:'mountain'};
 for(const k of Object.keys(habitats))if(Object.hasOwn(sim.habitats,savedSettings?.habitats?.[k]))habitats[k]=savedSettings.habitats[k];
@@ -141,7 +143,7 @@ function loadMode(){
 }
 loadMode();
 const save=()=>{if(mode==='creative')write(storeKey,board);else write(settingsKey+'-farm',{board,farm});};
-const saveSettings=()=>write(settingsKey,{mode,habitats,paused});
+const saveSettings=()=>write(settingsKey,{mode,habitats,paused,advanceHours});
 const notice=msg=>{$('notice').textContent=msg;$('farm-notice').textContent=mode==='steward'?msg:'';};
 const commit=(next,msg,nextFarm=farm,nextHabitat=habitats[mode])=>{
  const habitatChanged=nextHabitat!==habitats[mode];
@@ -460,7 +462,7 @@ function catalogPowerPreview(t,v){
   if(!candidate.some(o=>o?.t==='battery'))return [];
   const original=sim.advance(board,water,farm,habitat,advanceHours).next;
   const projected=sim.advance(candidate,water,farm,habitat,advanceHours).next;
-  return ['If added to an empty tile: next '+advanceHours+' hours (no filtered return loop) · '+Math.round(original.charge)+' → '+Math.round(projected.charge)+' Wh left in storage.'];
+  return ['If added to an empty tile: next '+advanceHours+(advanceHours===1?' hour':' hours')+' (no filtered return loop) · '+Math.round(original.charge)+' → '+Math.round(projected.charge)+' Wh left in storage.'];
  }
  const after=sim.overnightOutlook(candidate,water,farm,habitat);
  return ['If added to an empty tile: '+(after.current?'until dawn':'tonight')+' '+before.powered+' → '+after.powered+' of '+after.hours+' hours of circulation · '+after.dawnCharge+' Wh left at dawn.'];
@@ -535,7 +537,9 @@ function fieldStatus(){
  $('help').hidden=isSteward||document.body.classList.contains('guided');
  $('creative').setAttribute('aria-pressed',String(!isSteward));
  $('steward').setAttribute('aria-pressed',String(isSteward));
- $('grow').textContent=isSteward?'Advance '+advanceHours+' hours':'Let it grow';
+ $('clock-step-control').hidden=!isSteward;
+ $('clock-step').value=String(advanceHours);
+ $('grow').textContent=isSteward?'Advance '+advanceHours+(advanceHours===1?' hour':' hours'):'Let it grow';
  $('grow').title=isSteward?'Advance the farm clock':'Let the plants grow';
  forecast.hidden=true;
  $('grow').removeAttribute('aria-describedby');
@@ -543,7 +547,7 @@ function fieldStatus(){
  if(!isSteward)return;
  const water=loops(board),b=sim.budget(board,water,farm,habitats.steward);
  if(water.wet.size||b.capacity){
-  forecast.textContent=describeAdvance(board,sim.advance(board,water,farm,habitats.steward,advanceHours),water);
+  forecast.textContent=describeAdvance(board,sim.advance(board,water,farm,habitats.steward,advanceHours),water,advanceHours);
   forecast.hidden=false;
   $('grow').setAttribute('aria-describedby',forecast.id);
  }
@@ -651,8 +655,8 @@ function detail(){renderInspectShortcut();const o=board[selected];const box=$('o
    if(diff>1e-9)more++;else if(diff< -1e-9)less++;
   }
   info.push(enabled?'Enabled · automatically lights at night when sufficient power is available.':'Switched off · no electricity drawn at night.');
-  info.push('Next '+advanceHours+' hours with this lantern enabled vs. switched off: '+more+' bed'+(more===1?' grows':'s grow')+' more, '+less+(less===1?' grows':' grow')+' less.');
-  info.push('Storage after '+advanceHours+' hours: '+Math.round(withLamp.next.charge)+' Wh enabled · '+Math.round(noLamp.next.charge)+' Wh switched off.');
+  info.push('Next '+advanceHours+(advanceHours===1?' hour':' hours')+' with this lantern enabled vs. switched off: '+more+' bed'+(more===1?' grows':'s grow')+' more, '+less+(less===1?' grows':' grow')+' less.');
+  info.push('Storage after '+advanceHours+(advanceHours===1?' hour':' hours')+': '+Math.round(withLamp.next.charge)+' Wh enabled · '+Math.round(noLamp.next.charge)+' Wh switched off.');
   const onNight=sim.overnightOutlook(on,water,farm,habitat),offNight=sim.overnightOutlook(off,water,farm,habitat);
   if(onNight)info.push((onNight.current?'Until dawn':'Tonight')+': '+onNight.powered+' / '+onNight.hours+' hours of circulation enabled · '+offNight.powered+' / '+offNight.hours+' hours switched off.');
  }else if(mode==='steward'&&['solar','battery'].includes(o.t)){
@@ -671,7 +675,7 @@ function detail(){renderInspectShortcut();const o=board[selected];const box=$('o
   if(water.wet.size){
    const original=sim.advance(board,water,farm,habitat,advanceHours);
    const projected=sim.advance(without,water,farm,habitat,advanceHours);
-   info.push('Next '+advanceHours+' hours: '+(advanceHours-original.stalled)+' → '+(advanceHours-projected.stalled)+' hours of circulation · '+Math.round(original.next.charge)+' → '+Math.round(projected.next.charge)+' Wh left in storage.');
+   info.push('Next '+advanceHours+(advanceHours===1?' hour':' hours')+': '+(advanceHours-original.stalled)+' → '+(advanceHours-projected.stalled)+' hours of circulation · '+Math.round(original.next.charge)+' → '+Math.round(projected.next.charge)+' Wh left in storage.');
    const before=sim.overnightOutlook(board,water,farm,habitat);
    const after=sim.overnightOutlook(without,water,farm,habitat);
    info.push((before.current?'Until dawn: ':'Tonight: ')+before.powered+' → '+after.powered+' of '+before.hours+' hours of circulation · '+before.dawnCharge+' → '+after.dawnCharge+' Wh left at dawn.');
@@ -693,7 +697,7 @@ function detail(){renderInspectShortcut();const o=board[selected];const box=$('o
    if(water.wet.size||remainingWater.wet.size){
     const original=sim.advance(board,water,farm,habitat,advanceHours);
     const projected=sim.advance(without,remainingWater,farm,habitat,advanceHours);
-    info.push('Next '+advanceHours+' hours: '+(advanceHours-original.stalled)+' → '+(advanceHours-projected.stalled)+' hours of circulation · '+Math.round(original.next.charge)+' → '+Math.round(projected.next.charge)+' Wh left in storage if removed.');
+    info.push('Next '+advanceHours+(advanceHours===1?' hour':' hours')+': '+(advanceHours-original.stalled)+' → '+(advanceHours-projected.stalled)+' hours of circulation · '+Math.round(original.next.charge)+' → '+Math.round(projected.next.charge)+' Wh left in storage if removed.');
    }
   }
   if(o.t==='pipe'&&link){
@@ -725,7 +729,7 @@ function detail(){renderInspectShortcut();const o=board[selected];const box=$('o
      if(diff>1e-9)more++;else if(diff< -1e-9)less++;
     }
     info.push('If '+(light?'returned to standard':'reduced to light')+' stocking now: '+link.load+' → '+projectedLoop.load+' waste units/day · '+link.feed+' → '+projectedLoop.feed+' nutrients delivered/day.');
-    info.push('Next '+advanceHours+' hours with that change: '+more+' bed'+(more===1?' grows':'s grow')+' more, '+less+(less===1?' grows':' grow')+' less.');
+    info.push('Next '+advanceHours+(advanceHours===1?' hour':' hours')+' with that change: '+more+' bed'+(more===1?' grows':'s grow')+' more, '+less+(less===1?' grows':' grow')+' less.');
    }
   }
   if(o.t==='filter'&&link){
@@ -745,7 +749,7 @@ function detail(){renderInspectShortcut();const o=board[selected];const box=$('o
      if(diff>1e-9)more++;else if(diff< -1e-9)less++;
     }
     info.push('Replacing with '+data.filter[v][0]+': '+link.room+' → '+projectedLoop.room+' filtration capacity · '+budget.pump+' → '+projectedBudget.pump+' W pump demand.');
-    info.push('Next '+advanceHours+' hours with that change: '+more+' bed'+(more===1?' grows':'s grow')+' more, '+less+(less===1?' grows':' grow')+' less · '+(advanceHours-original.stalled)+' → '+(advanceHours-projected.stalled)+' hours of circulation.');
+    info.push('Next '+advanceHours+(advanceHours===1?' hour':' hours')+' with that change: '+more+' bed'+(more===1?' grows':'s grow')+' more, '+less+(less===1?' grows':' grow')+' less · '+(advanceHours-original.stalled)+' → '+(advanceHours-projected.stalled)+' hours of circulation.');
    }
   }
   if(o.t==='bed'){
@@ -757,7 +761,7 @@ function detail(){renderInspectShortcut();const o=board[selected];const box=$('o
     const projected=sim.advance(board,water,farm,habitats.steward,advanceHours).layout[selected].g;
     const before=cropStatus(o.g),after=cropStatus(projected);
     const outcome=projected>=1?'ready to harvest':projected===o.g?'no growth':before===after?'slight growth (still '+after+')':before+' → '+after;
-    info.push('Next '+advanceHours+' hours: '+outcome+'.');
+    info.push('Next '+advanceHours+(advanceHours===1?' hour':' hours')+': '+outcome+'.');
    }
   }
  }box.append(listStats(info,'inspect-stats'));}
@@ -927,6 +931,11 @@ $('grow').onclick=()=>{
   commit(next.layout,message+warning,next.next);return;
  }
  const a=mature(board,habitats.creative);if(a.every((o,i)=>o===board[i])){$('notice').textContent='No bed needs time right now. Connect a closed, powered loop or plant something new.';return;}commit(a,'Time passed gently. Connected plants grew.');};
+$('clock-step').onchange=()=>{
+ const hours=Number($('clock-step').value);
+ if(mode!=='steward'||watch||!clockSteps.includes(hours)||hours===advanceHours){$('clock-step').value=String(advanceHours);return;}
+ advanceHours=hours;saveSettings();refresh();
+};
 const viewToggle=$('showcase');
 function setShowcase(on){
  showcase=watch&&on;if(!showcase&&mode==='steward')light=(farm.hour-6)*Math.PI/12;

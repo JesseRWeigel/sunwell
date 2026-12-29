@@ -40,3 +40,7 @@
 #game .farm-harvest button{min-height:38px;padding:6px 10px;border:1px solid var(--hud-border);background:#28453a;color:var(--hud-ink);border-radius:8px}
 #game .farm-harvest button:disabled{opacity:.55}
 #game .farm-harvest small{flex-basis:100%;color:var(--hud-soft)}
+
+#game #clock-step-control{display:flex;align-items:center;gap:5px;color:var(--hud-soft);font-size:.835rem;white-space:nowrap}
+#game #clock-step{background:#28453a;color:var(--hud-ink);border:1px solid var(--hud-border);border-radius:9px;padding:4px 9px;min-height:34px;font-size:inherit}
+@media(max-width:780px){#game #clock-step{min-height:44px}}
