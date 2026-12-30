@@ -187,7 +187,10 @@ async function main() {
     assert.match(replacement,/1 of 2 existing connected beds loses its filtered return path/);
     assert.match(replacement,/3 → 6 hours of circulation · 0 → 0 Wh left in storage/);
     await click('#replacement-dialog [value="cancel"]');
-    await until(async()=>evaluate(`!document.getElementById('replacement-dialog').open`),'replacement cancelled');
+    // Native dialog.close() updates open before the asynchronous close
+    // event finishes the transaction. Wait for the player's cancellation
+    // feedback before clicking the next tile, not just the hidden dialog.
+    await until(async()=>evaluate(`!document.getElementById('replacement-dialog').open && document.getElementById('notice').textContent.includes('Replacement cancelled')`),'replacement cancelled');
     await click('#scene [data-tile="9"]');
     await click('#replacement-confirm');
     await until(async()=>evaluate(`JSON.parse(localStorage.getItem('sunwell-workshop-1-farm')).board[9].t==='solar'`),'replacement saved');
