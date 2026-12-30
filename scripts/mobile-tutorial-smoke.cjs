@@ -41,7 +41,7 @@ async function main() {
   try {
     await new Promise((ready, reject) => server.once('error', reject).listen(0, '127.0.0.1', ready));
     chrome = spawn(process.env.CHROME_BIN || 'google-chrome', [
-      '--headless','--disable-background-networking','--disable-gpu','--mute-audio',
+      '--headless','--disable-background-networking','--disable-gpu','--disable-dev-shm-usage','--mute-audio',
       '--no-first-run','--no-default-browser-check','--remote-debugging-port=0',
       '--remote-debugging-address=127.0.0.1','--user-data-dir='+profile,
       'about:blank'
@@ -53,8 +53,8 @@ async function main() {
       if (spawnError) throw spawnError;
       if (chrome.exitCode!==null) throw new Error('Chrome exited: '+browserErr);
       try {return +(await readFile(join(profile,'DevToolsActivePort'),'utf8')).split('\n')[0];}
-      catch {return false;}
-    },'Chrome startup');
+      catch {return +(browserErr.match(/DevTools listening on ws:\/\/127\.0\.0\.1:(\d+)/)?.[1] || 0);}
+    },'Chrome startup',30000).catch(error=>{throw new Error(error.message+'\n'+browserErr);});
     const target = await until(async () => {
       try { return (await (await fetch('http://127.0.0.1:'+port+'/json/list')).json())
         .find(t=>t.type==='page' && t.webSocketDebuggerUrl); }
