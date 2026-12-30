@@ -39,3 +39,36 @@ function run(src) {
 test('retains separate unsaved mode layouts and retries browser writes',()=>{
  assert.equal(run(fs.readFileSync(require.resolve('../dist/greenhouse.js'),'utf8')),'all assertions passed');
 });
+
+test('mode switches retain isolated session Undo histories, but discard a stale history after storage changes',()=>{
+ const src=fs.readFileSync(require.resolve('../dist/greenhouse.js'),'utf8');
+ const section=src.slice(src.indexOf("const $=id=>"),src.indexOf("const center="));
+ const switcher=src.slice(src.indexOf("function setMode(next)"),src.indexOf("$('creative').onclick"));
+ const node=()=>({before(){},append(){},setAttribute(){},querySelector(){return null;}});
+ const elems=new Map(),doc={createElement:node,getElementById(id){if(!elems.has(id))elems.set(id,node());return elems.get(id);},body:{classList:{contains:()=>false}},activeElement:null};
+ const disk=new Map(),localStorage={getItem:k=>disk.get(k)??null,setItem:(k,v)=>disk.set(k,v)};
+ const g=require('../dist/greenhouse.js'),s=require('../dist/systems.js');
+ const undoHandler=src.slice(src.indexOf("$('undo').onclick"),src.indexOf("$('grow').onclick"));
+ const api=new Function('document','localStorage','window','sim','loops','starter',`
+  const W=8,H=5,data={tank:{goldfish:1},bed:{lettuce:1}};
+  const setPreview=()=>{},toolUI=()=>{},refresh=()=>false;
+  ${section}
+  ${switcher}
+  ${undoHandler}
+  return {edit(tile,part){const next=board.slice();next[tile]=part;commit(next,'test edit');},setMode,undo:()=>$('undo').onclick(),snapshot:()=>({board,farm,undos:undo.length})};
+ `)(doc,localStorage,{},s,g.loops,()=>Array(40).fill(null));
+ const tank=g.item('tank','goldfish'),bed=g.item('bed','lettuce');
+ api.edit(9,tank);api.setMode('steward');api.edit(17,bed);
+ api.setMode('creative');assert.equal(api.snapshot().undos,1);
+ api.undo();assert.equal(api.snapshot().board[9],null);
+ api.setMode('steward');assert.equal(api.snapshot().undos,1);
+ assert.deepEqual(api.snapshot().board[17],bed);
+ api.undo();assert.equal(api.snapshot().board[17],null);
+ api.edit(18,bed);api.setMode('creative');
+ const changed=JSON.parse(disk.get('sunwell-workshop-1-farm'));
+ changed.board[18]=null;changed.board[19]=tank;
+ disk.set('sunwell-workshop-1-farm',JSON.stringify(changed));
+ api.setMode('steward');assert.equal(api.snapshot().undos,0);
+ assert.deepEqual(api.snapshot().board[19],tank);
+ api.undo();assert.deepEqual(api.snapshot().board[19],tank);
+});
