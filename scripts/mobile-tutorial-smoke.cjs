@@ -178,6 +178,22 @@ async function main() {
     await click('#undo'); await click('#undo');
     assert.match(await evaluate(`document.getElementById('farm-charge').textContent`),/^120 \/ 280 Wh$/);
     console.log('Sunwell actual Chrome Stewardship removal forecast, remove, advance and Undo passed.');
+    // The actual replacement modal must explain the same effects but
+    // preserve the layout on cancellation, then allow a confirmed change.
+    await click('#palette [data-tool="solar"]');
+    await click('#field-cards .part-card:first-child button');
+    await click('#scene [data-tile="9"]');
+    const replacement=await until(async()=>evaluate(`document.getElementById('replacement-dialog').open && document.getElementById('replacement-detail').textContent`),'replacement forecast');
+    assert.match(replacement,/1 of 2 existing connected beds loses its filtered return path/);
+    assert.match(replacement,/3 → 6 hours of circulation · 0 → 0 Wh left in storage/);
+    await click('#replacement-dialog [value="cancel"]');
+    await until(async()=>evaluate(`!document.getElementById('replacement-dialog').open`),'replacement cancelled');
+    await click('#scene [data-tile="9"]');
+    await click('#replacement-confirm');
+    await until(async()=>evaluate(`JSON.parse(localStorage.getItem('sunwell-workshop-1-farm')).board[9].t==='solar'`),'replacement saved');
+    await click('#undo');
+    assert.equal(await evaluate(`JSON.parse(localStorage.getItem('sunwell-workshop-1-farm')).board[9].t`),'tank');
+    console.log('Sunwell actual Chrome replacement forecast, cancel, confirm and Undo passed.');
     // Inspect a connected crop at dusk and verify its calendar forecast.
     await click('#palette [data-tool="inspect"]');
     await click('#scene [data-tile="17"]');
