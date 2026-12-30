@@ -17,6 +17,9 @@ jobs:
       - run: node --test tests/*.test.cjs
       - run: for f in dist/*.js; do node --check "$f"; done
       - run: node scripts/version-assets.cjs dist
+      - name: Mobile tutorial browser smoke
+        run: node scripts/mobile-tutorial-smoke.cjs
+        timeout-minutes: 2
       - uses: actions/upload-pages-artifact@v3
         if: github.event_name != 'pull_request'
         with:
