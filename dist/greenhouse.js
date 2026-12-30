@@ -872,10 +872,22 @@ function requestReplacement(i,old,next,nextFarm,seeds,msg,keyboard,hadTileFocus)
  if(old.t==='bed'){
   detail+=' The existing '+(old.g>=1?'mature crop':('crop ('+cropStatus(old.g)+')'))+' will be removed without harvesting or collecting seeds.';
  }
- if(mode==='steward'&&old.t==='battery'){
-  const before=sim.budget(board,loops(board),farm,previousHabitat);
-  const after=sim.budget(next,loops(next),nextFarm,previousHabitat);
+ if(mode==='steward'){
+  // This is the exact replacement, not the inspector's removal-only forecast:
+  // a different part can keep a loop intact or alter its power consumption.
+  const previousWater=loops(board),nextWater=loops(next);
+  const before=sim.budget(board,previousWater,farm,previousHabitat);
+  const after=sim.budget(next,nextWater,nextFarm,previousHabitat);
   if(after.charge<before.charge)detail+=' Stored energy will fall from '+Math.round(before.charge)+' → '+Math.round(after.charge)+' Wh.';
+  const connected=board.filter((part,pos)=>pos!==i&&part?.t==='bed'&&previousWater.wet.has(pos)).length;
+  const lost=board.filter((part,pos)=>pos!==i&&part?.t==='bed'&&previousWater.wet.has(pos)&&!nextWater.wet.has(pos)).length;
+  if(lost)detail+=' '+lost+' of '+connected+' existing connected beds '+(lost===1?'loses its':'lose their')+' filtered return path.';
+  if(previousWater.wet.size||nextWater.wet.size){
+   detail+=' Disconnected pump demand: '+before.unconnectedPump+' → '+after.unconnectedPump+' W.';
+   const original=sim.advance(board,previousWater,farm,previousHabitat,advanceHours);
+   const projected=sim.advance(next,nextWater,nextFarm,previousHabitat,advanceHours);
+   detail+=' Next '+advanceHours+(advanceHours===1?' hour':' hours')+': '+(advanceHours-original.stalled)+' → '+(advanceHours-projected.stalled)+' hours of circulation · '+Math.round(original.next.charge)+' → '+Math.round(projected.next.charge)+' Wh left in storage.';
+  }
  }
  if(seeds?.source==='bank')detail+=' This uses one banked seed packet.';
  $('replacement-detail').textContent=detail+' Undo restores the previous part and farm state.';

@@ -2,11 +2,12 @@ const test=require('node:test'),assert=require('node:assert/strict'),fs=require(
 const sim=require('../dist/systems.js'),game=require('../dist/greenhouse.js');
 const source=fs.readFileSync(require.resolve('../dist/greenhouse.js'),'utf8');
 
-function fixture({mode='steward',charge=120}={}){
+function fixture({mode='steward',charge=120,connected=false}={}){
  const board=Array(40).fill(null);
  board[17]=game.item('bed','lettuce',1);
  board[14]=game.item('battery','starter');
  board[13]=game.item('solar','silicon');
+ if(connected){for(const [i,t,v] of [[9,'tank','goldfish'],[10,'pipe','copper'],[18,'filter','clay'],[30,'tank','goldfish'],[31,'pipe','copper'],[38,'bed','lettuce'],[39,'filter','clay']])board[i]=game.item(t,v);}
  const farm={...sim.fresh(),hour:18,charge,seedBank:{basil:1},achieved:{loop:false,harvest:false,night:false}};
  const disk=new Map([
   ['sunwell-workshop-1',JSON.stringify({mode,habitats:{creative:'mountain',steward:'mountain'}})],
@@ -144,4 +145,24 @@ test('confirmation is an accessible native dialog with the safe choice initially
  assert.match(dialog,/<form method="dialog"/);
  assert.match(dialog,/<button type="submit" value="cancel" autofocus>Keep existing part<\/button>/);
  assert.match(dialog,/<button id="replacement-confirm" type="submit" value="replace">/);
+});
+
+test('Steward replacement previews exact surviving crop connections, wasted pump demand and clock step without editing',()=>{
+ const {api,modal,nodes,writes}=fixture({connected:true});
+ const before=structuredClone(api.snapshot());
+ api.arm('solar','silicon');api.click(9);
+ const text=nodes.get('replacement-detail').textContent;
+ assert.match(text,/1 of 2 existing connected beds loses its filtered return path/);
+ assert.match(text,/Disconnected pump demand: 0 → 0 W/);
+ assert.match(text,/Next 6 hours: 3 → 6 hours of circulation · 0 → 0 Wh left in storage/);
+ assert.deepEqual(api.snapshot(),before);assert.equal(writes.length,0);
+ modal.close('cancel');
+ api.arm('solar','silicon');api.click(10);
+ assert.match(nodes.get('replacement-detail').textContent,/Disconnected pump demand: 0 → 20 W/);
+ modal.close('replace');
+ assert.equal(api.snapshot().board[10].t,'solar');
+ api.undo();assert.deepEqual(api.snapshot().board,before.board);assert.deepEqual(api.snapshot().farm,before.farm);
+ const creative=fixture({mode:'creative',connected:true});
+ creative.api.arm('solar','silicon');creative.api.click(9);
+ assert.doesNotMatch(creative.nodes.get('replacement-detail').textContent,/hours of circulation|Disconnected pump demand/);
 });
