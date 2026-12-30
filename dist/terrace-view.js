@@ -5,7 +5,8 @@
   const viewport = matchMedia('(max-width: 620px)');
   const camera = {all:'0 0 1000 620', west:'106 47 372 467', east:'442 47 372 467'};
   const side = index => index % 8 < 4 ? 'west' : 'east';
-  let view = 'all', watching = false;
+  let view = 'all', watching = false, guideTile = null;
+  const hidesTarget = next => guideTile !== null && next !== 'all' && next !== side(guideTile);
 
   // Keep keyboard entry on the visible half after camera, viewport, or board changes.
   function reconcileEntry() {
@@ -25,20 +26,24 @@
   function sync() {
     const active = viewport.matches && !watching;
     switcher.hidden = !active;
+    if (active && hidesTarget(view)) view = side(guideTile);
     scene.setAttribute('viewBox', camera[active ? view : 'all']);
     reconcileEntry();
     for (const button of switcher.querySelectorAll('button')) {
       button.setAttribute('aria-pressed', String(button.dataset.view === view));
+      button.disabled = active && hidesTarget(button.dataset.view);
+      button.title = button.disabled ? 'Finish this guide step to view the other beds' : '';
     }
   }
 
   function choose(next) {
+    if (hidesTarget(next)) return;
     view = next;
     sync();
   }
 
   function reveal(index) {
-    if (viewport.matches && !watching && view !== 'all' && side(index) !== view) choose(side(index));
+    if (viewport.matches && !watching && view !== 'all' && side(index) !== view) choose(hidesTarget(side(index)) ? 'all' : side(index));
   }
 
   switcher.addEventListener('click', event => {
@@ -54,7 +59,8 @@
   window.sunwellTerraceView = {
     setWatching(value) { watching = value; sync(); },
     reconcileEntry,
-    followGuide: reveal
+    // Remember the task even on desktop: a resize must still show it.
+    followGuide(index) { guideTile = index; sync(); }
   };
   sync();
 })();

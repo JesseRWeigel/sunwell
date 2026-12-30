@@ -5,7 +5,7 @@ const vm=require('node:vm');
 const source=readFileSync(require.resolve('../dist/tutorial.js'),'utf8');
 
 function workshop(mode='creative', prior=null, hasSave=true, initialBoard=Array(40).fill(null)){
- const elements=new Map(), classes=new Set(), resets=[],events=[];
+ const elements=new Map(), classes=new Set(), resets=[],events=[],cameraTargets=[];
  let active;
  const node=id=>{
   if(!elements.has(id))elements.set(id,{
@@ -29,13 +29,13 @@ function workshop(mode='creative', prior=null, hasSave=true, initialBoard=Array(
  scene.dispatchEvent=e=>entries.push(e.detail);
  const {window}=vm.runInNewContext(source+'\n;({window});',{
   document:{getElementById:node,addEventListener(){},body:node('body'),get activeElement(){return active;}},
-  window:{},CustomEvent:class{constructor(_,options){this.detail=options.detail;}},localStorage:{getItem:()=>saved,setItem:(_,value)=>{const record=JSON.parse(value);if(failWrites===true||(typeof failWrites==='function'&&failWrites(record)))throw new Error('QuotaExceededError');events.push(['guide',record]);saved=value}},
+  window:{sunwellTerraceView:{followGuide:i=>cameraTargets.push(i)}},CustomEvent:class{constructor(_,options){this.detail=options.detail;}},localStorage:{getItem:()=>saved,setItem:(_,value)=>{const record=JSON.parse(value);if(failWrites===true||(typeof failWrites==='function'&&failWrites(record)))throw new Error('QuotaExceededError');events.push(['guide',record]);saved=value}},
  });
  const guide=window.sunwellTutorial;
  guide.initialize({hasSave,isValidLayout:a=>Array.isArray(a)&&a.length===40&&a.every(o=>o===null||['tank','pipe','filter','bed','solar','battery','lamp'].includes(o.t)),isCreative:()=>mode==='creative',reset:(snapshot,options)=>{events.push(['reset',options]);if(failReset)return false;resets.push({mode,snapshot});return true},choose(){}});
  const render=(board=initialBoard)=>guide.render({board,powered:false,wet:new Set(),tool:'inspect'});
  render();
- return {node,guide,events,entries,tabEntries:()=>tabEntries().map(tile=>+tile.dataset.tile),failReset(value){failReset=value},active:()=>active,classes,resets,render,saved:()=>saved,failWrites(value){failWrites=value},setMode(value){mode=value}};
+ return {node,guide,events,entries,cameraTargets,tabEntries:()=>tabEntries().map(tile=>+tile.dataset.tile),failReset(value){failReset=value},active:()=>active,classes,resets,render,saved:()=>saved,failWrites(value){failWrites=value},setMode(value){mode=value}};
 }
 test('dismissal clears the pending tutorial action as well as its panel',()=>{
  const w=workshop();
@@ -252,4 +252,17 @@ test('starting a guide with a different tank armed selects the promised goldfish
   return {failed,afterFailure,success,tool,variant,previewTile};
  `)();
  assert.deepEqual(outcome,{failed:false,afterFailure:{tool:'tank',variant:'trout',previewTile:5},success:true,tool:'tank',variant:'goldfish',previewTile:null});
+});
+
+test('guide tracks the active placement for the camera and releases it on skip or completion',()=>{
+ const w=workshop('creative',{active:true});
+ assert.equal(w.cameraTargets.at(-1),9);
+ const board=Array(40).fill(null);
+ for(const [tile,t] of [[9,'tank'],[10,'pipe'],[18,'filter'],[17,'bed']])board[tile]={t,g:0};
+ w.render(board);assert.equal(w.cameraTargets.at(-1),13);
+ w.node('lessonSkip').onclick();assert.equal(w.cameraTargets.at(-1),null);
+ const finished=workshop('creative',{active:true});
+ board[13]={t:'solar',g:0};
+ finished.guide.render({board,powered:true,wet:new Set([9,10,18,17]),tool:'solar'});
+ assert.equal(finished.cameraTargets.at(-1),null);
 });

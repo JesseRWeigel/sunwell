@@ -72,6 +72,7 @@ if(typeof document !== 'undefined') (() => {
     step=-1;
     chosen=null;
     clearHighlights();
+    window.sunwellTerraceView?.followGuide(null);
     guide.hidden=true;
     document.body.classList.remove('guided');
     get('help').hidden=false;
@@ -195,6 +196,7 @@ if(typeof document !== 'undefined') (() => {
         }
         display(s.title,s.text,'FIRST WATER LOOP  '+(next+1)+' / '+(steps.length+1));
       } else if(hasFlow(snapshot)) {
+        window.sunwellTerraceView?.followGuide(null);
         step=steps.length;
         const planted=snapshot.board[17]?.g>0;
         const handOffFocus=planted && !doneHint && document.activeElement===grow;
@@ -210,6 +212,7 @@ if(typeof document !== 'undefined') (() => {
           display('Watch the leaves unfurl','Tap Let it grow. This garden runs at your pace.','FIRST WATER LOOP  6 / 6');
         }
       } else {
+        window.sunwellTerraceView?.followGuide(null);
         step=steps.length;
         grow.disabled=true;
         display('The pump hasn’t started','Undo a piece and try placing it again. You can also skip the guide and build freely.','FIRST WATER LOOP');
