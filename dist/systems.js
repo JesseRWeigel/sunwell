@@ -163,7 +163,11 @@ function advance(board,water,state,habitat,hours=6){
      for(const [pos,s] of b.tileStats){
        const o=layout[pos];
        if(o.t!=='bed'||o.g>=1)continue;
-       const g=Math.min(1,o.g+r(o).growth*s.factor/6);
+       const increment=r(o).growth*s.factor/6;
+       const accrued=o.g+increment;
+       // Accumulating fractional hourly growth can leave a mathematically
+       // mature crop one floating-point rounding unit short of harvest.
+       const g=increment>0&&accrued>=1-8*Number.EPSILON?1:Math.min(1,accrued);
        if(g>o.g){grown++;layout[pos]={...o,g};}
      }
    }else stalled++;

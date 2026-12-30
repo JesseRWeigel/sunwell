@@ -894,3 +894,19 @@ test('habitat cards predict the actual next step, including power shortfalls and
  assert.match(mountainStorage,/Next 6 hours: No filtered return loop · 102 Wh left/);
  assert.match(coastStorage,/Next 6 hours: No filtered return loop · 120 Wh left/);
 });
+test('crop growth reaches maturity on the mathematically exact powered hour, including fractional filter overload',()=>{
+ const board=make({fish:'trout'}),state={...s.fresh(),hour:6},water=g.loops(board);
+ // Clay filters provide 8/12 of trout's demand; lettuce gains 1/30
+ // per powered daylight hour, with no growth during unpowered nights.
+ const before=s.advance(board,water,state,'mountain',53);
+ assert.ok(before.layout[17].g<1);
+ const exact=s.advance(board,water,state,'mountain',54);
+ assert.equal(exact.layout[17].g,1);
+ assert.deepEqual(s.cropHarvestOutlook(board,water,state,'mountain',17),{hours:54,day:3,hour:12,grew:true});
+ assert.equal(s.tendMatureBeds(exact.layout,exact.next,'harvest').count,1);
+ // Splitting across clock-step controls must not change harvest availability.
+ let layout=board,next=state;
+ for(const h of [24,24,6])({layout,next}=s.advance(layout,water,next,'mountain',h));
+ assert.equal(layout[17].g,1);
+ assert.deepEqual(next,exact.next);
+});
