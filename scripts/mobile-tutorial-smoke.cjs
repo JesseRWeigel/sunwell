@@ -225,6 +225,28 @@ async function main() {
     assert.equal(await evaluate(`JSON.parse(localStorage.getItem('sunwell-workshop-1')).habitats.steward`),'mountain');
     assert.equal(await evaluate(`JSON.parse(localStorage.getItem('sunwell-workshop-1-farm')).board[17].g`),0);
     console.log('Sunwell actual Chrome habitat forecasts, move, grow, and Undo passed.');
+    // Thirty powered daylight hours at 8/12 filtration produce exactly a
+    // mature lettuce crop. The old arithmetic stalled at 99% for an hour.
+    await evaluate(`(()=>{
+      const board=Array(40).fill(null);
+      for(const [i,t,v] of [[9,'tank','trout'],[10,'pipe','copper'],[17,'bed','lettuce'],[18,'filter','clay'],[13,'solar','silicon']])board[i]={t,v,g:0};
+      localStorage.setItem('sunwell-workshop-1',JSON.stringify({mode:'steward',advanceHours:24}));
+      localStorage.setItem('sunwell-workshop-1-farm',JSON.stringify({board,farm:{hour:6,day:1,charge:0,nightHours:0,achieved:{loop:true,night:true},journal:{},seedBank:{}}}));
+    })()`);
+    await call('Page.reload');
+    await until(async()=>evaluate(`document.querySelector('#farm-clock')?.textContent.includes('06:00')`),'fractional growth fixture');
+    await click('#grow'); await click('#grow');
+    await evaluate(`(()=>{const step=document.getElementById('clock-step');step.value='6';step.dispatchEvent(new Event('change',{bubbles:true}));})()`);
+    await click('#grow');
+    assert.match(await evaluate(`document.getElementById('farm-clock').textContent`),/Day 3 · 12:00/);
+    assert.match(await evaluate(`document.getElementById('farm-ready').textContent`),/1 mature bed ready/);
+    assert.equal(await evaluate(`JSON.parse(localStorage.getItem('sunwell-workshop-1-farm')).board[17].g`),1);
+    await click('#harvest-all');
+    assert.equal(await evaluate(`JSON.parse(localStorage.getItem('sunwell-workshop-1-farm')).farm.journal.lettuce.harvest`),1);
+    await click('#undo');
+    assert.equal(await evaluate(`JSON.parse(localStorage.getItem('sunwell-workshop-1-farm')).board[17].g`),1);
+    console.log('Sunwell actual Chrome exact fractional maturity, harvest and Undo passed.');
+
 
   } finally {
     for (const {timer,reject} of pending.values()) {clearTimeout(timer);reject(new Error('CDP closed'));}
