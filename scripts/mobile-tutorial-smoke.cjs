@@ -178,6 +178,15 @@ async function main() {
     await click('#undo'); await click('#undo');
     assert.match(await evaluate(`document.getElementById('farm-charge').textContent`),/^120 \/ 280 Wh$/);
     console.log('Sunwell actual Chrome Stewardship removal forecast, remove, advance and Undo passed.');
+    // Inspect a connected crop at dusk and verify its calendar forecast.
+    await click('#palette [data-tool="inspect"]');
+    await click('#scene [data-tile="17"]');
+    const harvest=await until(async()=>{const x=await readInspector();return x.includes('Harvest forecast with this layout')?x:null;},'crop harvest outlook');
+    assert.match(harvest,/Harvest forecast with this layout: Day 3 · 09:00 \(in 39 hours\)/);
+    await click('#grow');
+    const updated=await readInspector();
+    assert.match(updated,/Harvest forecast with this layout: Day 3 · 09:00 \(in 33 hours\)/);
+    console.log('Sunwell actual Chrome harvest outlook updates with farm clock.');
 
   } finally {
     for (const {timer,reject} of pending.values()) {clearTimeout(timer);reject(new Error('CDP closed'));}

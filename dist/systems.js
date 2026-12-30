@@ -173,6 +173,22 @@ function advance(board,water,state,habitat,hours=6){
  }
  return {layout,next,grown,stalled};
 }
+// Forecast a single bed without advancing the greenhouse. Reuse the real
+// one-hour transition so growth, lamp priority and battery depletion agree
+// exactly with advancing time. Bound the forecast to seven game days.
+function cropHarvestOutlook(board,water,state,habitat,position){
+ const bed=board[position];
+ if(bed?.t!=='bed')return null;
+ const horizon=168;
+ if(bed.g>=1)return {hours:0,day:state.day,hour:state.hour,grew:false};
+ if(!water.wet.has(position))return {hours:null,horizon,grew:false};
+ let layout=board,next=state;
+ for(let hours=1;hours<=horizon;hours++){
+  ({layout,next}=advance(layout,water,next,habitat,1));
+  if(layout[position].g>=1)return {hours,day:next.day,hour:next.hour,grew:true};
+ }
+ return {hours:null,horizon,grew:layout[position].g>bed.g};
+}
 // Preview the same hourly budget used by advance without advancing the farm.
 function overnightOutlook(board,water,state,habitat){
  if(!water.wet.size)return null;
@@ -218,7 +234,7 @@ function stats(t,v,habitat='mountain'){
  if(t==='lamp')return [a.watts+' W at night','Supports beds within 2 tile steps at night','Pump gets power first'];
  return ['0 W draw','Same flow as the other finishes'];
 }
-const api={rules,habitats,milestones,fresh,readSeedBank,tankWaste,stockDensity,seedAvailability,plantCrop,seedBankSummary,readCropJournal,recordCrop,tendMatureBeds,cropJournalSummary,atNight,cropLight,lampEnabled,budget,advance,overnightOutlook,stats,loopConditions,nightPumpWarning,powerSummary};
+const api={rules,habitats,milestones,fresh,readSeedBank,tankWaste,stockDensity,seedAvailability,plantCrop,seedBankSummary,readCropJournal,recordCrop,tendMatureBeds,cropJournalSummary,atNight,cropLight,lampEnabled,budget,advance,cropHarvestOutlook,overnightOutlook,stats,loopConditions,nightPumpWarning,powerSummary};
 if(typeof module!=='undefined')module.exports=api;
 else root.sunwellSystems=api;
 })(globalThis);
