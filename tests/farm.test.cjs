@@ -419,7 +419,7 @@ test('Steward crop inspector previews this bed’s next six hours using the same
  const inspect=(habitat='mountain',mode='steward',selected=17)=>{
   info=null;
   vm.runInNewContext(fn+'\ndetail()',{
-   $,board,farm,mode,selected,habitats:{steward:habitat,creative:habitat},sim:s,loops:g.loops,energy:g.energy,
+   $,board,farm,mode,selected,habitats:{steward:habitat,creative:habitat},sim:s,loops:g.loops,energy:g.energy,mature:g.mature,
    advanceHours:6,cropStatus:g.cropStatus,watery:o=>['tank','pipe','filter','bed'].includes(o.t),
    renderInspectShortcut(){},data:{bed:{lettuce:['Lettuce','Quick greens']}},
    listStats:lines=>{info=Array.from(lines);return {};},

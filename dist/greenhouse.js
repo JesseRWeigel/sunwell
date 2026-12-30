@@ -708,8 +708,16 @@ function detail(){renderInspectShortcut();const o=board[selected];const box=$('o
    info.push((before.current?'Until dawn: ':'Tonight: ')+before.powered+' → '+after.powered+' of '+before.hours+' hours of circulation · '+before.dawnCharge+' → '+after.dawnCharge+' Wh left at dawn.');
   }
  }else if(mode==='creative'&&watery(o)){
-  const connected=loops(board).wet.has(selected);
-  info.push(!connected?'Not part of a filtered return loop.':energy(board)>0?'Water is circulating through this part.':'Return loop connected. Add solar to circulate water.');
+  const connected=loops(board,habitats.creative).wet.has(selected),powered=energy(board)>0;
+  info.push(!connected?'Not part of a filtered return loop.':powered?'Water is circulating through this part.':'Return loop connected. Add solar to circulate water.');
+  if(o.t==='bed'&&o.g<1){
+   // The catalog gives ideal rates. Preview the actual click with current
+   // solar power, fish, filter and habitat, without advancing the farm.
+   const projected=mature(board,habitats.creative)[selected].g;
+   const before=cropStatus(o.g),after=cropStatus(projected);
+   const outcome=!connected?'no growth; complete the filtered return loop':!powered?'no growth; add solar':projected>=1?'ready to harvest':projected===o.g?'no growth':before===after?'slight growth (still '+after+')':before+' → '+after;
+   info.push('Next Let it grow: '+outcome+'.');
+  }
  }else if(mode==='steward'&&watery(o)){
   const water=loops(board),budget=sim.budget(board,water,farm,habitats.steward),link=budget.tileStats.get(selected);
   info.push(...sim.loopConditions(link,budget.pumpOn));

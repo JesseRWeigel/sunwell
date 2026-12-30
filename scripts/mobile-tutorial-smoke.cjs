@@ -329,6 +329,27 @@ async function main() {
     assert.deepEqual(await evaluate(`JSON.parse(localStorage.getItem('sunwell-sandbox-1'))`),beforeCreative);
     assert.equal(await evaluate(`document.getElementById('undo').disabled`),true);
     console.log('Sunwell actual Chrome separate mode Undo histories passed.');
+    // Creative's ideal rate differs from its real growth. Inspect a cold-
+    // water trout/clay loop with only a glass panel in the coast habitat.
+    await evaluate(`(()=>{
+      const board=Array(40).fill(null);
+      for(const [i,t,v] of [[9,'tank','trout'],[10,'pipe','copper'],[17,'bed','basil'],[18,'filter','clay'],[13,'solar','glass']])board[i]={t,v,g:0};
+      localStorage.setItem('sunwell-workshop-1',JSON.stringify({mode:'creative',habitats:{creative:'coast',steward:'mountain'}}));
+      localStorage.setItem('sunwell-sandbox-1',JSON.stringify(board));
+    })()`);
+    await call('Page.reload');
+    await until(async()=>evaluate(`document.querySelector('#creative')?.getAttribute('aria-pressed')==='true'`),'Creative crop fixture');
+    await click('#palette [data-tool="inspect"]');
+    await click('#scene [data-tile="17"]');
+    assert.match(await readInspector(),/Next Let it grow: 0% grown → 6% grown/);
+    assert.equal(await evaluate(`JSON.parse(localStorage.getItem('sunwell-sandbox-1'))[17].g`),0);
+    await click('#grow');
+    assert.ok(Math.abs(await evaluate(`JSON.parse(localStorage.getItem('sunwell-sandbox-1'))[17].g`)-.0552)<1e-10);
+    assert.match(await readInspector(),/Next Let it grow: 6% grown → 11% grown/);
+    await click('#undo');
+    assert.match(await readInspector(),/Next Let it grow: 0% grown → 6% grown/);
+    console.log('Sunwell actual Chrome Creative click forecast, growth and Undo passed.');
+
 
 
 
