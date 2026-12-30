@@ -621,6 +621,13 @@ $('habitat').onclick=()=>{
    // Compare the existing layout under each habitat, before moving it.
    const daytime=sim.budget(board,water,{...farm,hour:8},k);
    const lines=['Daytime solar: '+daytime.solar+' W with your current panels.'];
+   // Forecast the actual selected clock step under each habitat, even if
+   // only battery storage is installed. Nameplate output alone can hide a
+   // sunlight-dependent pump shortfall or different overnight charging.
+   if(water.wet.size||daytime.capacity){
+    const projected=sim.advance(board,water,farm,k,advanceHours);
+    lines.push(describeAdvance(board,projected,water,advanceHours));
+   }
    if(water.wet.size){
     const slowed=[...daytime.tileStats].filter(([i,s])=>board[i].t==='bed'&&s.temperature<1).length;
     lines.push(slowed?slowed+' connected bed'+(slowed===1?'':'s')+' slowed by water temperature.':'No connected beds slowed by water temperature.');

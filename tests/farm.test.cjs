@@ -868,3 +868,29 @@ test('harvest outlook follows the hourly farm clock across nights, storage and i
  board[17].g=1;
  assert.deepEqual(s.cropHarvestOutlook(board,g.loops(board),state,'mountain',17),{hours:0,day:1,hour:8,grew:false});
 });
+
+test('habitat cards predict the actual next step, including power shortfalls and battery-only farms',()=>{
+ const fs=require('node:fs'),vm=require('node:vm');
+ const src=fs.readFileSync(require.resolve('../dist/greenhouse.js'),'utf8');
+ const handler=src.slice(src.indexOf("$('habitat').onclick="),src.indexOf('function renderInspectShortcut'));
+ const render=(board,farm)=>{
+  const makeNode=()=>({children:[],textContent:'',append(...children){this.children.push(...children)},replaceChildren(){this.children=[]}});
+  const nodes={'habitat':makeNode(),'field-title':makeNode(),'field-cards':makeNode()};
+  vm.runInNewContext(handler+"\n$('habitat').onclick()",{
+   $:id=>nodes[id],document:{createElement:makeNode},mode:'steward',board,farm,habitats:{steward:'mountain'},
+   advanceHours:6,sim:s,loops:g.loops,describeAdvance:g.describeAdvance,
+   listStats:lines=>({lines}),field:{showModal(){}}
+  });
+  return nodes['field-cards'].children.map(card=>card.children.find(x=>x.lines).lines.join(' '));
+ };
+ const board=make();board[13]=g.item('solar','glass');board[30]=g.item('tank','trout');
+ const farm=s.fresh(), before=structuredClone({board,farm});
+ const [mountain,coast]=render(board,farm);
+ assert.match(mountain,/Next 6 hours: no crops grow · circulation off for 6 of 6 hours · 0 Wh left/);
+ assert.match(coast,/Next 6 hours: 1 bed grows · 0 Wh left/);
+ assert.deepEqual({board,farm},before);
+ const storage=Array(40).fill(null);storage[13]=g.item('solar','glass');storage[14]=g.item('battery','starter');
+ const [mountainStorage,coastStorage]=render(storage,{...s.fresh(),hour:16});
+ assert.match(mountainStorage,/Next 6 hours: No filtered return loop · 102 Wh left/);
+ assert.match(coastStorage,/Next 6 hours: No filtered return loop · 120 Wh left/);
+});

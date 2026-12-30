@@ -57,7 +57,7 @@ test('Stewardship power cards forecast actual connected-loop circulation before 
 function habitatCards(board,farm,mode='steward',habitat='mountain'){
  const fake=()=>({children:[],append(...nodes){this.children.push(...nodes);},replaceChildren(){this.children=[];}});
  const nodes={'field-title':fake(),'field-cards':fake(),'habitat':fake()},field={open:false,showModal(){this.open=true;}};
- const context={sim,board,farm,mode,habitats:{[mode]:habitat},loops:g.loops,field,
+ const context={sim,board,farm,mode,habitats:{[mode]:habitat},loops:g.loops,advanceHours:6,describeAdvance:g.describeAdvance,field,
   $:id=>nodes[id],document:{createElement:fake},listStats:lines=>Array.from(lines)};
  const start=source.indexOf("$('habitat').onclick=");
  vm.runInNewContext(source.slice(start,source.indexOf('function renderInspectShortcut(){'))+"\n$('habitat').onclick();",context);
@@ -94,7 +94,7 @@ test('habitat changes participate in Undo without reverting the preceding build'
   for(const [i,t,v] of [[9,'tank','goldfish'],[10,'pipe','copper'],[17,'bed','lettuce'],[18,'filter','clay'],[4,'tank','goldfish'],[6,'tank','goldfish']])board[i]=g.item(t,v);
   const next=board.slice();next[13]=g.item('solar','glass');
   const farm=sim.fresh(), saved=[],other=mode==='creative'?'steward':'creative';
-  const c=vm.createContext({sim,board,next,farm,mode,tool:'inspect',habitats:{[mode]:'mountain',[other]:'coast'},loops:g.loops,field,undo:[],
+  const c=vm.createContext({sim,board,next,farm,mode,tool:'inspect',habitats:{[mode]:'mountain',[other]:'coast'},loops:g.loops,advanceHours:6,describeAdvance:g.describeAdvance,field,undo:[],
    $:id=>nodes[id],document:{createElement:fake,activeElement:null},listStats:lines=>Array.from(lines),
    save(){saved.push({board:c.board,habitats:{...c.habitats}})},saveSettings(){saved.push({habitats:{...c.habitats}})},
    refresh(){nodes.undo.disabled=c.undo.length===0;return false;},notice(){}});
