@@ -2,7 +2,7 @@ const test=require('node:test'),assert=require('node:assert/strict'),fs=require(
 const sim=require('../dist/systems.js'),game=require('../dist/greenhouse.js');
 const source=fs.readFileSync(require.resolve('../dist/greenhouse.js'),'utf8');
 
-function fixture({mode='steward',charge=120,connected=false}={}){
+function fixture({mode='steward',charge=120,connected=false,deferClose=false}={}){
  const board=Array(40).fill(null);
  board[17]=game.item('bed','lettuce',1);
  board[14]=game.item('battery','starter');
@@ -16,11 +16,14 @@ function fixture({mode='steward',charge=120,connected=false}={}){
  ]);
  const nodes=new Map(),writes=[],focuses=[];
  let refreshes=0;
+ const queuedCloses=[];
  const doc={body:{classList:{contains:()=>false}},activeElement:null,
   createElement:()=>({append(){},setAttribute(){},before(){}}),
   getElementById(id){
    if(!nodes.has(id))nodes.set(id,{append(){},before(){},setAttribute(){},querySelector(){return null;},
-    focus(){doc.activeElement=this;},showModal(){this.open=true;},close(value){this.open=false;if(value!==undefined)this.returnValue=value;this.onclose?.();}});
+    focus(){doc.activeElement=this;},showModal(){this.open=true;},close(value){this.open=false;if(value!==undefined)this.returnValue=value;if(deferClose)queuedCloses.push(()=>this.onclose?.());else this.onclose?.();},
+    choose(value){let prevented=false;const e={submitter:{value},preventDefault(){prevented=true;}};this.onsubmit?.(e);if(!prevented)this.close(value);},
+    escape(){let prevented=false;this.oncancel?.({preventDefault(){prevented=true;}});if(!prevented)this.close();}});
    return nodes.get(id);
   }};
  const scene=doc.getElementById('scene');
@@ -44,7 +47,7 @@ function fixture({mode='steward',charge=120,connected=false}={}){
   };
  `)(doc,store,sim,{},game.loops,()=>Array(40).fill(null),game.cropStatus,()=>{refreshes++;return false;});
  const modal=doc.getElementById('replacement-dialog');
- return {api,modal,nodes,writes,focuses,disk,refreshes:()=>refreshes};
+ return {api,modal,nodes,writes,focuses,disk,flushClose(){while(queuedCloses.length)queuedCloses.shift()();},refreshes:()=>refreshes};
 }
 test('occupied mature crop needs an explicit decision; cancelling or Escape cannot spend seeds or alter the save',()=>{
  const {api,modal,nodes,writes}=fixture();
@@ -56,9 +59,9 @@ test('occupied mature crop needs an explicit decision; cancelling or Escape cann
  assert.match(nodes.get('replacement-detail').textContent,/Basil.*mature.*harvest.*seed packet/i);
  assert.deepEqual(api.snapshot(),before);
  assert.equal(writes.length,0);
- modal.close('cancel');
+ modal.choose('cancel');
  assert.deepEqual(api.snapshot(),before);
- api.click(17,true);modal.close(); // native Escape leaves returnValue unchanged unless reset
+ api.click(17,true);modal.escape(); // native Escape leaves returnValue unchanged unless reset
  assert.deepEqual(api.snapshot(),before);
  assert.equal(writes.length,0);
  api.reload();
@@ -68,7 +71,7 @@ test('confirming intentionally replaces once, consumes one packet, saves, and Un
  const {api,modal,writes,focuses,disk}=fixture();
  const before=structuredClone(api.snapshot());
  api.arm('bed','basil');
- api.click(17,true);modal.close('replace');
+ api.click(17,true);modal.choose('replace');
  assert.deepEqual(api.snapshot().board[17],game.item('bed','basil',0));
  assert.deepEqual(api.snapshot().farm.seedBank,{});
  assert.equal(api.snapshot().undos,1);
@@ -89,9 +92,9 @@ test('charged battery replacement names the actual storage loss, preserves on ca
  api.click(14);
  assert.match(nodes.get('replacement-detail').textContent,/120 → 0 Wh/);
  assert.equal(api.snapshot().farm.charge,120);
- modal.close('cancel');
+ modal.choose('cancel');
  assert.equal(writes.length,0);
- api.click(14);modal.close('replace');
+ api.click(14);modal.choose('replace');
  assert.equal(api.snapshot().farm.charge,0);
  api.undo();assert.equal(api.snapshot().farm.charge,120);
  api.reload();assert.equal(api.snapshot().farm.charge,120);
@@ -108,7 +111,7 @@ test('empty build, same-part no-op, explicit Remove, and Creative replacement re
  const creative=fixture({mode:'creative'});
  creative.api.arm('pipe','copper');creative.api.click(17);
  assert.equal(creative.modal.open,true);
- creative.modal.close('replace');
+ creative.modal.choose('replace');
  assert.equal(creative.api.snapshot().board[17].t,'pipe');
  assert.equal(creative.api.snapshot().undos,1);
 });
@@ -124,19 +127,19 @@ test('locked and seed-unavailable choices do not open a replacement; watch mode 
 });
 test('Escape after a successful replacement never repeats its previous return value',()=>{
  const {api,modal,writes}=fixture();
- api.arm('solar','silicon');api.click(17);modal.close('replace');api.undo();
+ api.arm('solar','silicon');api.click(17);modal.choose('replace');api.undo();
  assert.equal(modal.returnValue,'replace');
  const restored=structuredClone(api.snapshot()),count=writes.length;
- api.click(17);modal.close();
+ api.click(17);modal.escape();
  assert.deepEqual(api.snapshot(),restored);assert.equal(writes.length,count);
 });
 test('a stale pending replacement cannot overwrite the layout after the tool changes',()=>{
  const {api,modal,writes}=fixture();
  const before=structuredClone(api.snapshot());
  api.arm('solar','silicon');api.click(17);assert.equal(modal.open,true);
- api.arm('pipe','copper');modal.close('replace');
+ api.arm('pipe','copper');modal.choose('replace');
  assert.deepEqual(api.snapshot(),before);assert.equal(writes.length,0);
- api.click(17);modal.close('replace');assert.equal(api.snapshot().board[17].t,'pipe');
+ api.click(17);modal.choose('replace');assert.equal(api.snapshot().board[17].t,'pipe');
 });
 test('confirmation is an accessible native dialog with the safe choice initially focused',()=>{
  const html=fs.readFileSync(require.resolve('../dist/index.html'),'utf8');
@@ -156,13 +159,27 @@ test('Steward replacement previews exact surviving crop connections, wasted pump
  assert.match(text,/Disconnected pump demand: 0 → 0 W/);
  assert.match(text,/Next 6 hours: 3 → 6 hours of circulation · 0 → 0 Wh left in storage/);
  assert.deepEqual(api.snapshot(),before);assert.equal(writes.length,0);
- modal.close('cancel');
+ modal.choose('cancel');
  api.arm('solar','silicon');api.click(10);
  assert.match(nodes.get('replacement-detail').textContent,/Disconnected pump demand: 0 → 20 W/);
- modal.close('replace');
+ modal.choose('replace');
  assert.equal(api.snapshot().board[10].t,'solar');
  api.undo();assert.deepEqual(api.snapshot().board,before.board);assert.deepEqual(api.snapshot().farm,before.farm);
  const creative=fixture({mode:'creative',connected:true});
  creative.api.arm('solar','silicon');creative.api.click(9);
  assert.doesNotMatch(creative.nodes.get('replacement-detail').textContent,/hours of circulation|Disconnected pump demand/);
+});
+
+test('cancel and immediate re-click reopen atomically without stale close settling the new preview',()=>{
+ const {api,modal,writes,flushClose}=fixture({deferClose:true});
+ const before=structuredClone(api.snapshot());
+ api.arm('bed','basil');api.click(17,true);modal.choose('cancel');api.click(17,true);
+ assert.equal(modal.open,true);flushClose();assert.equal(modal.open,true);
+ assert.deepEqual(api.snapshot(),before);assert.equal(writes.length,0);
+ modal.escape();api.click(17,true);flushClose();assert.equal(modal.open,true);
+ assert.deepEqual(api.snapshot(),before);
+ modal.choose('replace');assert.equal(api.snapshot().undos,1);flushClose();
+ assert.equal(writes.length,1);assert.deepEqual(api.snapshot().farm.seedBank,{});
+ api.undo();assert.deepEqual(api.snapshot().board,before.board);assert.deepEqual(api.snapshot().farm,before.farm);
+ assert.equal(api.snapshot().undos,0);
 });
