@@ -129,6 +129,9 @@ for(const k of Object.keys(habitats))if(Object.hasOwn(sim.habitats,savedSettings
 const savedCreative=read(storeKey);
 const hasSave=valid(savedCreative)||mode==='steward';
 let farm=sim.fresh();
+// Undo is session-local, but switching workbenches should not discard it.
+const undoHistory=new Map();
+const modeSnapshot=()=>JSON.stringify(read(mode==='creative'?storeKey:settingsKey+'-farm'));
 function loadMode(){
  if(mode==='creative'){const a=read(storeKey);board=valid(a)?a:starter();}
  else {
@@ -602,7 +605,12 @@ function fieldStatus(){
 function setMode(next){
  if(mode===next||document.body.classList.contains('guided'))return;
  window.sunwellTutorial?.dismissConfirmation?.();
- save();mode=next;saveSettings();loadMode();undo=[];selected=-1;focus=0;tool='inspect';variant='';setPreview(null);toolUI();
+ save();undoHistory.set(mode,{snapshot:modeSnapshot(),undo});
+ mode=next;saveSettings();loadMode();
+ const history=undoHistory.get(mode);
+ // Do not apply an old Undo stack to a layout changed in storage by another tab.
+ undo=history?.snapshot===modeSnapshot()?history.undo:[];undoHistory.delete(mode);
+ selected=-1;focus=0;tool='inspect';variant='';setPreview(null);toolUI();
  $('notice').textContent='Choose a tile or a tool.';
  $('farm-notice').textContent='';refresh();
 }

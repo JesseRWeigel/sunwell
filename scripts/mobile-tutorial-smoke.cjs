@@ -246,6 +246,26 @@ async function main() {
     await click('#undo');
     assert.equal(await evaluate(`JSON.parse(localStorage.getItem('sunwell-workshop-1-farm')).board[17].g`),1);
     console.log('Sunwell actual Chrome exact fractional maturity, harvest and Undo passed.');
+    // Independent mode histories survive a switch, including the exact
+    // farm clock and a Creative placement. Undo must not cross modes.
+    await click('#creative');
+    const beforeCreative=await evaluate(`JSON.parse(localStorage.getItem('sunwell-sandbox-1'))`);
+    assert.equal(beforeCreative[0],null);
+    await click('#palette [data-tool="solar"]');
+    await click('#field-cards .part-card:first-child button');
+    await click('#scene [data-tile="0"]');
+    assert.equal(await evaluate(`JSON.parse(localStorage.getItem('sunwell-sandbox-1')).at(0).t`),'solar');
+    await click('#steward');
+    assert.equal(await evaluate(`document.getElementById('undo').disabled`),false);
+    await click('#undo');
+    assert.match(await evaluate(`document.getElementById('farm-clock').textContent`),/Day 3 · 06:00/);
+    await click('#creative');
+    assert.equal(await evaluate(`document.getElementById('undo').disabled`),false);
+    await click('#undo');
+    assert.deepEqual(await evaluate(`JSON.parse(localStorage.getItem('sunwell-sandbox-1'))`),beforeCreative);
+    assert.equal(await evaluate(`document.getElementById('undo').disabled`),true);
+    console.log('Sunwell actual Chrome separate mode Undo histories passed.');
+
 
 
   } finally {
