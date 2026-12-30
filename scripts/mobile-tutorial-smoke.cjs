@@ -1,0 +1,169 @@
+'use strict';
+
+// Dependency-free browser integration check for the published dist entry point.
+// Uses the runner's Chrome, an isolated temporary profile and real CDP touch input.
+const assert = require('node:assert/strict');
+const {spawn} = require('node:child_process');
+const {mkdtemp, readFile, rm} = require('node:fs/promises');
+const {createServer} = require('node:http');
+const {tmpdir} = require('node:os');
+const {join, resolve, extname, sep} = require('node:path');
+const {setTimeout: sleep} = require('node:timers/promises');
+const types = {'.html':'text/html','.js':'text/javascript','.css':'text/css',
+  '.svg':'image/svg+xml','.webp':'image/webp','.png':'image/png',
+  '.mp3':'audio/mpeg','.ogg':'audio/ogg'};
+const root = resolve(__dirname, '../dist');
+
+async function until(fn, label, timeout=10000) {
+  const deadline = Date.now()+timeout;
+  while (Date.now()<deadline) {
+    const value = await fn();
+    if (value) return value;
+    await sleep(50);
+  }
+  throw new Error('Timed out: '+label);
+}
+
+async function main() {
+  const profile = await mkdtemp(join(tmpdir(), 'sunwell-mobile-'));
+  const server = createServer(async (req, res) => {
+    try {
+      const path = resolve(root, '.'+decodeURIComponent(new URL(req.url, 'http://localhost').pathname));
+      if (path!==root && !path.startsWith(root+sep)) throw new Error('bad path');
+      const file = path===root ? join(root,'index.html') : path;
+      const data=await readFile(file);
+      res.writeHead(200, {'Content-Type':types[extname(file)] || 'application/octet-stream'});
+      res.end(data);
+    } catch { res.writeHead(404); res.end(); }
+  });
+  let chrome, socket, browserErr='';
+  const pending = new Map();
+  try {
+    await new Promise((ready, reject) => server.once('error', reject).listen(0, '127.0.0.1', ready));
+    chrome = spawn(process.env.CHROME_BIN || 'google-chrome', [
+      '--headless','--disable-background-networking','--disable-gpu','--mute-audio',
+      '--no-first-run','--no-default-browser-check','--remote-debugging-port=0',
+      '--remote-debugging-address=127.0.0.1','--user-data-dir='+profile,
+      'about:blank'
+    ], {stdio:['ignore','ignore','pipe']});
+    chrome.stderr.on('data', data => {browserErr=(browserErr+data).slice(-3000);});
+    let spawnError;
+    chrome.once('error', error => {spawnError=error;});
+    const port = await until(async () => {
+      if (spawnError) throw spawnError;
+      if (chrome.exitCode!==null) throw new Error('Chrome exited: '+browserErr);
+      try {return +(await readFile(join(profile,'DevToolsActivePort'),'utf8')).split('\n')[0];}
+      catch {return false;}
+    },'Chrome startup');
+    const target = await until(async () => {
+      try { return (await (await fetch('http://127.0.0.1:'+port+'/json/list')).json())
+        .find(t=>t.type==='page' && t.webSocketDebuggerUrl); }
+      catch { return null; }
+    }, 'page target');
+    socket = new WebSocket(target.webSocketDebuggerUrl);
+    let serial=0;
+    socket.addEventListener('message', ({data}) => {
+      const message=JSON.parse(data);
+      const complete=pending.get(message.id);
+      if (!complete) return;
+      pending.delete(message.id);
+      clearTimeout(complete.timer);
+      if (message.error) complete.reject(new Error(JSON.stringify(message.error)));
+      else complete.resolve(message.result);
+    });
+    await new Promise((ready,reject) => {
+      const timer=setTimeout(()=>reject(new Error('CDP connection timed out')),5000);
+      socket.addEventListener('open',()=>{clearTimeout(timer);ready();},{once:true});
+      socket.addEventListener('error',()=>{clearTimeout(timer);reject(new Error('CDP connection failed'));},{once:true});
+    });
+    const call=(method,params={})=>new Promise((resolve,reject)=>{
+      const id=++serial;
+      const timer=setTimeout(()=>{pending.delete(id);reject(new Error(method+' timed out'));},5000);
+      pending.set(id,{resolve,reject,timer});
+      socket.send(JSON.stringify({id,method,params}));
+    });
+    const evaluate=async expression=>{
+      const {result,exceptionDetails}=await call('Runtime.evaluate',{expression,returnByValue:true});
+      if (exceptionDetails) throw new Error(exceptionDetails.text);
+      return result.value;
+    };
+    const state=()=>evaluate(`({
+      width:innerWidth,
+      lesson:document.getElementById('lessonTitle')?.textContent,
+      hidden:document.getElementById('tutorial')?.hidden,
+      switcherHidden:document.getElementById('terrace-view')?.hidden,
+      west:document.querySelector('[data-view=west]')?.getAttribute('aria-pressed'),
+      east:document.querySelector('[data-view=east]')?.getAttribute('aria-pressed'),
+      westDisabled:document.querySelector('[data-view=west]')?.disabled,
+      eastDisabled:document.querySelector('[data-view=east]')?.disabled,
+      wholeDisabled:document.querySelector('[data-view=all]')?.disabled,
+      viewBox:document.getElementById('scene')?.getAttribute('viewBox')
+    })`);
+    const lesson=async title=>until(async()=>{
+      const s=await state();return s.lesson===title?s:null;
+    },title);
+    const resize=async (width,height)=>{
+      await call('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:true});
+      return until(async()=>{const s=await state();return s.width===width && s.switcherHidden===(width>620)?s:null;},'viewport '+width);
+    };
+    const point=async selector=>{
+      const quoted=JSON.stringify(selector);
+      // Scroll only to make a real, in-viewport hit possible; the SVG crop is never changed here.
+      await evaluate(`document.querySelector(${quoted})?.scrollIntoView({block:'center',inline:'center'})`);
+      return until(async()=>evaluate(`(()=>{
+        const el=document.querySelector(${quoted});
+        if(!el || el.disabled) return null;
+        const r=el.getBoundingClientRect();
+        const x=Math.round(r.x+r.width/2),y=Math.round(r.y+r.height/2);
+        const at=document.elementFromPoint(x,y);
+        return r.width>0 && r.height>0 && (at===el || el.contains(at)) ? {x,y} : null;
+      })()`),'hit-test '+selector,4000);
+    };
+    const touch=async selector=>{
+      const p=await point(selector);
+      await call('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[p]});
+      await call('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+    };
+    const click=async selector=>{
+      const p=await point(selector);
+      await call('Input.dispatchMouseEvent',{type:'mousePressed',button:'left',clickCount:1,...p});
+      await call('Input.dispatchMouseEvent',{type:'mouseReleased',button:'left',clickCount:1,...p});
+    };
+    await call('Page.enable');
+    await call('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:1});
+    await call('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
+    await call('Page.navigate',{url:'http://127.0.0.1:'+server.address().port+'/'});
+    await lesson('Give your fish a home');
+    await touch('#terrace-view [data-view=west]');
+    let s=await until(async()=>{const s=await state();return s.west==='true'?s:null;},'West camera');
+    assert.equal(s.width,390);
+    assert.equal(s.west,'true'); assert.equal(s.eastDisabled,true); assert.equal(s.wholeDisabled,false);
+    await touch('#scene [data-tile="9"].lesson-tile'); await lesson('Lay the first pipe');
+    await resize(1100,900);
+    await click('#scene [data-tile="10"].lesson-tile'); await lesson('Give the water a filter');
+    await click('#scene [data-tile="18"].lesson-tile'); await lesson('Plant your first greens');
+    await click('#scene [data-tile="17"].lesson-tile'); await lesson('Wake the pump');
+    s=await resize(390,844);
+    assert.equal(s.east,'true'); assert.equal(s.westDisabled,true);
+    assert.equal(s.viewBox,'442 47 372 467');
+    await touch('#scene [data-tile="13"].lesson-tile');
+    s=await lesson('Watch the leaves unfurl');
+    assert.equal(s.westDisabled,false); assert.equal(s.eastDisabled,false);
+    await touch('#grow'); await lesson('The loop is alive');
+    await touch('#lessonNext');
+    await until(async()=> (await state()).hidden===true,'guide hidden');
+    console.log('Sunwell actual Chrome mobile touch smoke passed: 390→1100→390, east crop, solar tap, guide completion.');
+  } finally {
+    for (const {timer,reject} of pending.values()) {clearTimeout(timer);reject(new Error('CDP closed'));}
+    socket?.close();
+    if (chrome && chrome.exitCode===null && chrome.pid) {
+      const exited=new Promise(resolve=>chrome.once('exit',resolve));
+      chrome.kill();
+      await Promise.race([exited,sleep(3000)]);
+      if (chrome.exitCode===null && chrome.signalCode===null) chrome.kill('SIGKILL');
+    }
+    await new Promise(resolve=>server.close(resolve));
+    await rm(profile,{recursive:true,force:true,maxRetries:3,retryDelay:100});
+  }
+}
+main().catch(error=>{console.error(error);process.exitCode=1;});
