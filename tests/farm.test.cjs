@@ -910,3 +910,46 @@ test('crop growth reaches maturity on the mathematically exact powered hour, inc
  assert.equal(layout[17].g,1);
  assert.deepEqual(next,exact.next);
 });
+
+test('Stewardship first-loop guidance names the missing part before suggesting more power',()=>{
+ const fs=require('node:fs'),vm=require('node:vm');
+ const source=fs.readFileSync(require.resolve('../dist/greenhouse.js'),'utf8');
+ const fn=source.slice(source.indexOf('function fieldStatus(){'),source.indexOf('function setMode(next)'));
+ const board=Array(40).fill(null),nodes=new Map(),farm=s.fresh();
+ const $=id=>{
+  if(!nodes.has(id))nodes.set(id,{id,setAttribute(){},removeAttribute(){},classList:{toggle(){}}});
+  return nodes.get(id);
+ };
+ const render=()=>{
+  vm.runInNewContext(fn+'\nfieldStatus()',{
+   $,mode:'steward',watch:false,board,farm,advanceHours:6,habitats:{steward:'mountain'},
+   sim:s,loops:g.loops,describeAdvance:g.describeAdvance,forecast:$('farm-next'),
+   document:{body:{classList:{contains:()=>false}},querySelector:()=>$('over')}
+  });
+  return $('farm-hint').textContent;
+ };
+ const unchanged=structuredClone(farm);
+ assert.match(render(),/tank.*filter.*grow bed.*square.*solar/i);
+ board[9]=g.item('tank','goldfish');
+ assert.match(render(),/missing.*filter.*grow bed/i);
+ board[10]=g.item('pipe','copper');board[18]=g.item('filter','clay');
+ assert.match(render(),/missing.*grow bed/i);
+ // Even a powered open layout needs the final part, not additional solar.
+ board[13]=g.item('solar','silicon');
+ assert.match(render(),/missing.*grow bed/i);
+ assert.doesNotMatch(render(),/add.*solar/i);
+ board[17]=g.item('bed','lettuce');
+ assert.match(render(),/loop is balanced/i);
+ board[13]=null;
+ assert.match(render(),/add solar.*restart.*pump/i);
+ // A closure is possible without a pipe if there is another watery tile,
+ // but a second tank cannot be that fourth piece.
+ board[10]=null;board[30]=g.item('tank','goldfish');
+ assert.match(render(),/missing.*pipe/i);
+ board[30]=null;board[20]=g.item('bed','lettuce');
+ assert.doesNotMatch(render(),/missing.*pipe/i);
+ board[20]=null;
+ board[17]=null;board[10]=null;board[11]=g.item('pipe','copper');board[16]=g.item('bed','lettuce');
+ assert.match(render(),/arrange.*square/i);
+ assert.deepEqual(farm,unchanged);
+});

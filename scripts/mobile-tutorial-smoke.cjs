@@ -153,9 +153,39 @@ async function main() {
     await touch('#lessonNext');
     await until(async()=> (await state()).hidden===true,'guide hidden');
     console.log('Sunwell actual Chrome mobile touch smoke passed: 390→1100→390, east crop, solar tap, guide completion.');
+    // Start a brand-new Stewardship farm through its real controls. Building
+    // solar early must not tell the grower to add more power while the
+    // return is missing a bed. The HUD should agree with the workbench.
+    await resize(1100,900);
+    await click('#steward');
+    const readHint=()=>evaluate(`document.getElementById('farm-hint').textContent`);
+    const readFlow=()=>evaluate(`document.getElementById('flow').textContent`);
+    const build=async(tool,tile)=>{
+      await click('#palette [data-tool="'+tool+'"]');
+      await click('#field-cards .part-card:first-child button');
+      await click('#scene [data-tile="'+tile+'"]');
+    };
+    assert.match(await readHint(),/Missing loop parts: fish tank, biofilter, grow bed, and pipe/);
+    await build('tank',9);
+    assert.match(await readHint(),/Missing loop parts: biofilter, grow bed, and pipe/);
+    assert.equal(await readFlow(),'No filtered return loop');
+    await build('solar',13);
+    assert.equal(await readFlow(),'No filtered return loop');
+    await build('pipe',10);
+    await build('filter',18);
+    assert.match(await readHint(),/^Missing loop parts: grow bed/);
+    assert.doesNotMatch(await readHint(),/add solar/i);
+    await build('bed',17);
+    assert.equal(await readFlow(),'Pump running · 1 bed supplied');
+    assert.match(await readHint(),/loop is balanced/);
+    assert.match(await evaluate(`document.getElementById('farm-goal').textContent`),/^1 \/ 3 milestones/);
+    await click('#undo');
+    assert.match(await readHint(),/^Missing loop parts: grow bed/);
+    assert.equal(await readFlow(),'No filtered return loop');
+    assert.match(await evaluate(`document.getElementById('farm-goal').textContent`),/^0 \/ 3 milestones/);
+    console.log('Sunwell actual Chrome first Stewardship return guidance, build, unlock and Undo passed.');
     // Load a deterministic Stewardship farm into the isolated test profile.
     // Verify the real inspector and actual remove/advance/undo actions agree.
-    await resize(1100,900);
     await evaluate(`(()=>{
       const board=Array(40).fill(null);
       for(const [i,t,v] of [[9,'tank','goldfish'],[10,'pipe','copper'],[17,'bed','lettuce'],[18,'filter','clay'],[13,'solar','silicon'],[14,'battery','starter'],[30,'tank','goldfish'],[31,'pipe','copper'],[38,'bed','lettuce'],[39,'filter','clay']])board[i]={t,v,g:0};
