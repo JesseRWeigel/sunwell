@@ -186,17 +186,34 @@ async function main() {
     const replacement=await until(async()=>evaluate(`document.getElementById('replacement-dialog').open && document.getElementById('replacement-detail').textContent`),'replacement forecast');
     assert.match(replacement,/1 of 2 existing connected beds loses its filtered return path/);
     assert.match(replacement,/3 → 6 hours of circulation · 0 → 0 Wh left in storage/);
-    await click('#replacement-dialog [value="cancel"]');
-    // Native dialog.close() updates open before the asynchronous close
-    // event finishes the transaction. Wait for the player's cancellation
-    // feedback before clicking the next tile, not just the hidden dialog.
-    await until(async()=>evaluate(`!document.getElementById('replacement-dialog').open && document.getElementById('notice').textContent.includes('Replacement cancelled')`),'replacement cancelled');
+    const beforeReplace=await evaluate(`localStorage.getItem('sunwell-workshop-1-farm')`);
+    // Exercise both clicks in the same JavaScript turn, before Chrome delivers
+    // the first dialog's queued close event. The second choice must survive it.
+    assert.deepEqual(await evaluate(`(()=>{
+      const dialog=document.getElementById('replacement-dialog');
+      const keep=dialog.querySelector('[value="cancel"]');
+      const initiallyFocused=document.activeElement===keep;
+      keep.click();
+      document.querySelector('#scene [data-tile="9"]').dispatchEvent(new MouseEvent('click',{bubbles:true}));
+      return {initiallyFocused,open:dialog.open,focused:document.activeElement===keep};
+    })()`),{initiallyFocused:true,open:true,focused:true});
+    await until(async()=>evaluate(`document.getElementById('replacement-dialog').open`),'immediate replacement reopened');
+    // A timer lets the queued close event run; it must not settle the new prompt.
+    await sleep(100);
+    assert.equal(await evaluate(`document.getElementById('replacement-dialog').open`),true);
+    assert.equal(await evaluate(`localStorage.getItem('sunwell-workshop-1-farm')`),beforeReplace);
+    await call('Input.dispatchKeyEvent',{type:'keyDown',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
+    await call('Input.dispatchKeyEvent',{type:'keyUp',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
+    await until(async()=>evaluate(`!document.getElementById('replacement-dialog').open && document.getElementById('notice').textContent.includes('Replacement cancelled')`),'Escape cancelled');
+    assert.equal(await evaluate(`localStorage.getItem('sunwell-workshop-1-farm')`),beforeReplace);
     await click('#scene [data-tile="9"]');
     await click('#replacement-confirm');
     await until(async()=>evaluate(`JSON.parse(localStorage.getItem('sunwell-workshop-1-farm')).board[9].t==='solar'`),'replacement saved');
     await click('#undo');
     assert.equal(await evaluate(`JSON.parse(localStorage.getItem('sunwell-workshop-1-farm')).board[9].t`),'tank');
-    console.log('Sunwell actual Chrome replacement forecast, cancel, confirm and Undo passed.');
+    assert.equal(await evaluate(`localStorage.getItem('sunwell-workshop-1-farm')`),beforeReplace);
+    assert.equal(await evaluate(`document.getElementById('undo').disabled`),true);
+    console.log('Sunwell actual Chrome replacement forecast, rapid cancel/reopen, Escape, confirm and single Undo passed.');
     // Inspect a connected crop at dusk and verify its calendar forecast.
     await click('#palette [data-tool="inspect"]');
     await click('#scene [data-tile="17"]');

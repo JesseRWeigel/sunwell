@@ -876,7 +876,7 @@ function pick(i,keyboard){if(watch||$('replacement-dialog')?.open)return;if(wind
 }
 function requestReplacement(i,old,next,nextFarm,seeds,msg,keyboard,hadTileFocus){
  const dialog=$('replacement-dialog');
- if(dialog.open||dialog.onclose)return;
+ if(dialog.open)return;
  // Replacing a piece is a single transaction, not Remove followed by Build.
  // Capture the exact layout/farm being previewed; never spend a seed or trim
  // charge before the player confirms, nor apply a stale pending candidate.
@@ -908,14 +908,29 @@ function requestReplacement(i,old,next,nextFarm,seeds,msg,keyboard,hadTileFocus)
  $('replacement-detail').textContent=detail+' Undo restores the previous part and farm state.';
  $('replacement-confirm').textContent='Replace with '+newLabel;
  dialog.returnValue='';
- dialog.onclose=()=>{
-  dialog.onclose=null;
-  if(dialog.returnValue!=='replace'){notice('Replacement cancelled. Existing part kept.');return;}
+ // Native close events arrive in a later task. Settle explicit player
+ // decisions synchronously, so the player can immediately reopen the
+ // preview without the previous close event discarding the new choice.
+ let settled=false;
+ const settle=value=>{
+  if(settled)return;
+  settled=true;
+  dialog.onsubmit=dialog.oncancel=dialog.onclose=null;
+  if(dialog.open)dialog.close(value);
+  if(value!=='replace'){notice('Replacement cancelled. Existing part kept.');return;}
   if(board!==previous||farm!==previousFarm||mode!==previousMode||tool!==previousTool||variant!==previousVariant||habitats[mode]!==previousHabitat||watch){
    notice('The greenhouse changed. Choose the tile again to replace its part.');return;
   }
   selected=i;focus=i;commit(next,msg,nextFarm);restorePickFocus(i,keyboard,hadTileFocus);
  };
+ dialog.onsubmit=event=>{
+  event.preventDefault();
+  settle(event.submitter?.value==='replace'?'replace':'cancel');
+ };
+ dialog.oncancel=event=>{event.preventDefault();settle('');};
+ // A queued close from an earlier dialog must not settle an open preview.
+ // A non-submit programmatic close is cancellation, never authorization.
+ dialog.onclose=()=>{if(!dialog.open)settle('');};
  dialog.showModal();
 }
 function restorePickFocus(i,keyboard,hadTileFocus){
