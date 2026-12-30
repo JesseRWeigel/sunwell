@@ -355,7 +355,7 @@ function svg(){const board=showcase?showcaseBoard:currentBoard();const l=loops(b
  window.sunwellTerraceView?.reconcileEntry();
  const fresh=S.querySelector('.terrace-life');if(life&&fresh)fresh.replaceWith(life);
  const beds=board.filter((o,i)=>o?.t==='bed'&&l.wet.has(i)).length;
- $('flow').textContent=!board.some(o=>o?.t==='tank')?'No fish tank yet':!powered?(b?.darkness?'Pump off · '+sim.nightPumpWarning(b).label:'Pump off · add solar'):beds?'Pump running · '+beds+(beds===1?' bed supplied':' beds supplied'):'Pump on · close a loop with a filter and bed';
+ $('flow').textContent=!board.some(o=>o?.t==='tank')?'No fish tank yet':!l.wet.size?'No filtered return loop':!powered?(b?.darkness?'Pump off · '+sim.nightPumpWarning(b).label:'Pump off · add solar'):'Pump running · '+beds+(beds===1?' bed supplied':' beds supplied');
  tint();
 }
 function tint(){
@@ -570,9 +570,21 @@ function fieldStatus(){
  $('farm-charge').textContent=fmt(b.charge)+' / '+b.capacity+' Wh';
  $('farm-meter').max=b.capacity||1;$('farm-meter').value=b.charge;$('farm-meter').hidden=!b.capacity;
  $('farm-water').textContent=b.waste+' waste / '+b.filter+' filtered capacity · '+b.nutrients+' nutrients / '+b.crops+' needed';
- $('farm-hint').textContent=!b.pump?'Start with a tank, pipe, clay filter and a lettuce bed in a square. Add a solar panel anywhere.':
+ // A newly placed, unpowered tank is not a complete loop. Diagnose missing
+ // hardware before telling a new grower to buy more power; otherwise the
+ // advice changes to a generic topology warning even if only one part lacks.
+ const missingLoopParts=[['tank','fish tank'],['filter','biofilter'],['bed','grow bed']]
+  .filter(([type])=>!board.some(o=>o?.t===type)).map(([,label])=>label);
+ // A return can pass only one tank; extra tanks cannot replace the fourth
+ // watery tile in the smallest loop.
+ const waterParts=board.filter(o=>o&&['pipe','filter','bed'].includes(o.t)).length+
+  Number(board.some(o=>o?.t==='tank'));
+ if(waterParts+missingLoopParts.length<4)missingLoopParts.push('pipe');
+ const loopHint=(missingLoopParts.length?'Missing loop parts: '+new Intl.ListFormat('en',{style:'long',type:'conjunction'}).format(missingLoopParts)+'. ':'')+
+  'Arrange a tank and pipe above a grow bed and filter in a 2×2 square.'+
+  (!b.rated&&!b.charge?' Add a solar panel anywhere.':'');
+ $('farm-hint').textContent=!water.wet.size?loopHint:
  !b.pumpOn?(b.darkness?sim.nightPumpWarning(b).hint+' No fish are lost.':'Add solar or reduce the load to restart the pump.'):
- !water.wet.size?'Complete the return path: tank, pipe, filter and bed must form a closed loop.':
  localFault?.load>localFault?.room?'One loop has more fish waste than its filters can process. Upgrade filtration on its closed return path or reduce stocking in the tank inspector.':
  localFault?'One loop is short on nutrients. Use fewer beds or choose fish and filters that supply more.':
  dryTank||dryBed||dryFilter?'Some '+new Intl.ListFormat('en',{style:'long',type:'conjunction'}).format([dryTank?(dryBed||dryFilter?'tanks':'fish tanks'):'',dryBed?'beds':'',dryFilter?'filters':''].filter(Boolean))+' are not connected to a closed filtered return loop.':
@@ -586,7 +598,7 @@ function fieldStatus(){
  'The loop is balanced, but the forecast shows a nighttime power shortfall. Try more solar, more storage, or reduce the load.':
  'The loop is balanced. Advance time to keep the pump running overnight; a full night from dusk to dawn unlocks new parts.'):
  'The loop is balanced. Advance time to grow crops and charge batteries during daylight.';
- if(b.unconnectedPump)$('farm-hint').textContent+=' Disconnected equipment still needs '+b.unconnectedPump+' W: complete its filtered return path or remove unused equipment.';
+ if(b.unconnectedPump&&(water.wet.size||farm.achieved.loop))$('farm-hint').textContent+=' Disconnected equipment still needs '+b.unconnectedPump+' W: complete its filtered return path or remove unused equipment.';
  const goals=Object.keys(sim.milestones),next=goals.find(k=>!farm.achieved[k]);
  // The outlook forecasts only the remaining hours, not whether earlier
  // hours this night were powered. Explain why a recovered pump may still
