@@ -203,6 +203,28 @@ async function main() {
     const updated=await readInspector();
     assert.match(updated,/Harvest forecast with this layout: Day 3 · 09:00 \(in 33 hours\)/);
     console.log('Sunwell actual Chrome harvest outlook updates with farm clock.');
+    // A 54 W load is above mountain's 51 W glass panel but below coast's
+    // 60 W. Compare both habitats before moving, then check actual growth.
+    await evaluate(`(()=>{
+      const board=Array(40).fill(null);
+      for(const [i,t,v] of [[9,'tank','goldfish'],[10,'pipe','copper'],[17,'bed','lettuce'],[18,'filter','clay'],[13,'solar','glass'],[30,'tank','trout']])board[i]={t,v,g:0};
+      localStorage.setItem('sunwell-workshop-1',JSON.stringify({mode:'steward',advanceHours:6}));
+      localStorage.setItem('sunwell-workshop-1-farm',JSON.stringify({board,farm:{hour:8,day:1,charge:0,nightHours:0,achieved:{loop:true},journal:{},seedBank:{}}}));
+    })()`);
+    await call('Page.reload');
+    await until(async()=>evaluate(`document.querySelector('#farm-clock')?.textContent.includes('08:00')`),'habitat fixture');
+    await click('#habitat');
+    const cards=await evaluate(`Array.from(document.querySelectorAll('#field-cards .part-card'),card=>card.textContent)`);
+    assert.match(cards[0],/Next 6 hours: no crops grow · circulation off for 6 of 6 hours/);
+    assert.match(cards[1],/Next 6 hours: 1 bed grows · 0 Wh left/);
+    await click('#field-cards .part-card:nth-child(2) button');
+    assert.match(await evaluate(`document.querySelector('#farm-next').textContent`),/1 bed grows/);
+    await click('#grow');
+    assert.ok(await evaluate(`JSON.parse(localStorage.getItem('sunwell-workshop-1-farm')).board[17].g>0`));
+    await click('#undo'); await click('#undo');
+    assert.equal(await evaluate(`JSON.parse(localStorage.getItem('sunwell-workshop-1')).habitats.steward`),'mountain');
+    assert.equal(await evaluate(`JSON.parse(localStorage.getItem('sunwell-workshop-1-farm')).board[17].g`),0);
+    console.log('Sunwell actual Chrome habitat forecasts, move, grow, and Undo passed.');
 
   } finally {
     for (const {timer,reject} of pending.values()) {clearTimeout(timer);reject(new Error('CDP closed'));}
