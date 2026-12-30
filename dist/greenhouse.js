@@ -767,6 +767,10 @@ function detail(){renderInspectShortcut();const o=board[selected];const box=$('o
     const before=cropStatus(o.g),after=cropStatus(projected);
     const outcome=projected>=1?'ready to harvest':projected===o.g?'no growth':before===after?'slight growth (still '+after+')':before+' → '+after;
     info.push('Next '+advanceHours+(advanceHours===1?' hour':' hours')+': '+outcome+'.');
+    const harvest=sim.cropHarvestOutlook(board,water,farm,habitats.steward,selected);
+    info.push(harvest.hours!==null?
+     'Harvest forecast with this layout: Day '+harvest.day+' · '+String(harvest.hour).padStart(2,'0')+':00 (in '+harvest.hours+(harvest.hours===1?' hour':' hours')+').':
+     'Harvest forecast with this layout: '+(harvest.grew?'not mature within the next 7 days.':'no growth expected over the next 7 days.'));
    }
   }
  }box.append(listStats(info,'inspect-stats'));}

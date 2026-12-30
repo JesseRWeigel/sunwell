@@ -428,6 +428,7 @@ test('Steward crop inspector previews this bed’s next six hours using the same
   return info;
  };
  assert.match(inspect().join(' '),/Next 6 hours: 50% grown → 65% grown/);
+ assert.match(inspect().join(' '),/Harvest forecast with this layout: Day 2 · 13:00 \(in 19 hours\)/);
  assert.deepEqual({board,farm},before);
  board[24]=g.item('lamp','amber');
  assert.match(inspect().join(' '),/Next 6 hours: 50% grown → 70% grown/); // four lit hours; remaining charge cannot run the pump
@@ -437,7 +438,8 @@ test('Steward crop inspector previews this bed’s next six hours using the same
  assert.match(inspect().join(' '),/Next 6 hours: ready to harvest/);
  board[10]=null;
  assert.match(inspect().join(' '),/Next 6 hours: no growth/);
- assert.doesNotMatch(inspect('mountain','creative').join(' '),/Next 6 hours/);
+ assert.match(inspect().join(' '),/Harvest forecast with this layout: no growth expected over the next 7 days/);
+ assert.doesNotMatch(inspect('mountain','creative').join(' '),/Next 6 hours|Harvest forecast/);
 });
 
 test('balanced Stewardship guidance teaches harvesting and the next overnight milestone',()=>{
@@ -843,4 +845,26 @@ test('the terrace renderer lights only enabled Stewardship lanterns and keeps sw
  assert.ok(steward.parts.includes(24),'disabled decoration stays rendered');
  const creative=render('creative');
  assert.deepEqual(creative.lamps,[[0,3,'amber'],[1,3,'jade']]);
+});
+
+test('harvest outlook follows the hourly farm clock across nights, storage and interrupted loops',()=>{
+ const board=make(),state=s.fresh(),water=g.loops(board);
+ const before=structuredClone({board,state});
+ // 10 hours of daylight today, then 10 more from dawn tomorrow.
+ assert.deepEqual(s.cropHarvestOutlook(board,water,state,'mountain',17),{hours:32,day:2,hour:16,grew:true});
+ const forecast=s.cropHarvestOutlook(board,water,state,'mountain',17);
+ assert.equal(s.advance(board,water,state,'mountain',forecast.hours).layout[17].g,1);
+ assert.ok(s.advance(board,water,state,'mountain',forecast.hours-1).layout[17].g<1);
+ assert.deepEqual({board,state},before);
+ const stored=make({battery:true,lamps:1});
+ const litWater=g.loops(stored),litState={...state,charge:280};
+ const lit=s.cropHarvestOutlook(stored,litWater,litState,'mountain',17);
+ assert.ok(lit.hours<forecast.hours);
+ assert.equal(s.advance(stored,litWater,litState,'mountain',lit.hours).layout[17].g,1);
+ assert.ok(s.advance(stored,litWater,litState,'mountain',lit.hours-1).layout[17].g<1);
+ board[10]=null;
+ assert.deepEqual(s.cropHarvestOutlook(board,g.loops(board),state,'mountain',17),{hours:null,horizon:168,grew:false});
+ assert.equal(s.cropHarvestOutlook(board,g.loops(board),state,'mountain',9),null);
+ board[17].g=1;
+ assert.deepEqual(s.cropHarvestOutlook(board,g.loops(board),state,'mountain',17),{hours:0,day:1,hour:8,grew:false});
 });
