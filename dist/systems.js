@@ -228,7 +228,19 @@ function loopConditions(link,pumpOn){
  if(link.temperature<1)conditions.push('This habitat’s water temperature slows crop growth in this loop.');
  return conditions.length?conditions:['Balanced loop.'];
 }
-function stats(t,v,habitat='mountain'){
+// Creative uses a click-based growth model, separate from the hourly farm.
+const creativeGrowth={lettuce:.30,basil:.23,tomato:.16,flower:.21};
+const creativePower={silicon:2,glass:1,tandem:3};
+function stats(t,v,habitat='mountain',mode='steward'){
+ if(mode==='creative'){
+  if(t==='tank')return ['Needs a closed return through a biofilter and a grow bed',habitats[habitat].temperatures[v]===1?'Suited to this habitat':'20% slower crop growth in this habitat',...(v==='trout'?['A moving bed avoids the 40% growth penalty of a clay-only return']:[])];
+  if(t==='filter')return ['Required on the closed return path','No watt or capacity limit in Creative',...(v==='moving'?['Helps trout loops reach their full growth rate']:[])];
+  if(t==='bed')return [Math.round(creativeGrowth[v]*100)+'% of full maturity per Let it grow click in ideal conditions','Needs a closed, solar-powered filtered return'];
+  if(t==='solar')return [creativePower[v]===1?'One panel supplies half the maximum growth rate':'One panel supplies the maximum solar-assisted growth rate','Power is shared across the greenhouse; no hourly power budget'];
+  if(t==='battery')return ['Decorative storage in Creative; batteries store power in Stewardship'];
+  if(t==='lamp')return ['Decorative evening light in Creative; supports growth in Stewardship'];
+  return ['Connects neighboring water parts','Same flow as the other finishes'];
+ }
  const a=rules[t][v];
  if(t==='tank')return [a.waste+' waste units/day at standard stock',a.watts+' W pump', 'Up to '+Math.floor(a.waste/3)+' lettuce beds at standard stock and matching filtration',a.kind,habitats[habitat].temperatures[v]===1?'Suited to this habitat':'20% slower crops in this habitat'];
  if(t==='filter')return [a.capacity+' waste units/day capacity',a.watts+' W draw'];
@@ -238,7 +250,7 @@ function stats(t,v,habitat='mountain'){
  if(t==='lamp')return [a.watts+' W at night','Supports beds within 2 tile steps at night','Pump gets power first'];
  return ['0 W draw','Same flow as the other finishes'];
 }
-const api={rules,habitats,milestones,fresh,readSeedBank,tankWaste,stockDensity,seedAvailability,plantCrop,seedBankSummary,readCropJournal,recordCrop,tendMatureBeds,cropJournalSummary,atNight,cropLight,lampEnabled,budget,advance,cropHarvestOutlook,overnightOutlook,stats,loopConditions,nightPumpWarning,powerSummary};
+const api={rules,habitats,creativeGrowth,creativePower,milestones,fresh,readSeedBank,tankWaste,stockDensity,seedAvailability,plantCrop,seedBankSummary,readCropJournal,recordCrop,tendMatureBeds,cropJournalSummary,atNight,cropLight,lampEnabled,budget,advance,cropHarvestOutlook,overnightOutlook,stats,loopConditions,nightPumpWarning,powerSummary};
 if(typeof module!=='undefined')module.exports=api;
 else root.sunwellSystems=api;
 })(globalThis);

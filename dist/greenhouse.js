@@ -80,8 +80,8 @@ function loops(a,habitat='mountain'){const wet=new Set(), growth=new Map(), link
   groups.push(group);
  }
  return {wet,growth,groups,links};}
-function energy(a){return a.reduce((n,o)=>n+(o?.t==='solar'?{silicon:2,glass:1,tandem:3}[o.v]:0),0);}
-function mature(a,habitat='mountain'){const water=loops(a,habitat);return a.map((o,i)=>o?.t==='bed'&&o.g<1&&water.growth.has(i)&&energy(a)>0?{...o,g:Math.min(1,o.g+({lettuce:.3,basil:.23,tomato:.16,flower:.21}[o.v])*water.growth.get(i)*Math.min(1,energy(a)/2))}:o);}
+function energy(a){return a.reduce((n,o)=>n+(o?.t==='solar'?sim.creativePower[o.v]:0),0);}
+function mature(a,habitat='mountain'){const water=loops(a,habitat);return a.map((o,i)=>o?.t==='bed'&&o.g<1&&water.growth.has(i)&&energy(a)>0?{...o,g:Math.min(1,o.g+sim.creativeGrowth[o.v]*water.growth.get(i)*Math.min(1,energy(a)/2))}:o);}
 const cropStatus=g=>g>=1?'Mature and ready to harvest':Math.min(99,Math.round(g*100))+'% grown';
 function describeAdvance(board,{layout,next,stalled},water=loops(board),hours=6){
  const span=hours+(hours===1?' hour':' hours');
@@ -477,7 +477,7 @@ function openCatalog(t){
  for(const [v,[label,desc]] of Object.entries(data[t])){
   const card=document.createElement('article'),h=document.createElement('h3'),p=document.createElement('p'),btn=document.createElement('button');
   card.className='part-card';h.textContent=label;p.textContent=desc;
-  card.append(thumbnail(t,v),h,p,listStats([...sim.stats(t,v,habitats[mode]),...catalogPowerPreview(t,v)]));
+  card.append(thumbnail(t,v),h,p,listStats([...sim.stats(t,v,habitats[mode],mode),...catalogPowerPreview(t,v)]));
   const reason=sim.rules[t][v].unlock;
   if(locked(t,v)){
    const tip=document.createElement('p');tip.className='unlock';tip.textContent='Unlock: '+sim.milestones[reason]+'.';card.append(tip);
@@ -668,7 +668,7 @@ function renderInspectShortcut(){
 $('inspect-shortcut').onclick=()=>{$('infoTitle').focus({preventScroll:true});$('observe').scrollIntoView({block:'start',inline:'nearest'});};
 function detail(){renderInspectShortcut();const o=board[selected];const box=$('observe');box.querySelectorAll('.crop,.inspect-stats').forEach(e=>e.remove());if(selected<0){$('infoTitle').textContent='Your greenhouse';$('info').textContent='Pick a part from the workbench, or inspect a tile.';return;}
  $('infoTitle').textContent=o?data[o.t][o.v][0]:'Empty floor';$('info').textContent=o?data[o.t][o.v][1]:'Pick something from the build palette and place it on this tile.';
- if(o){const info=sim.stats(o.t,o.v,habitats[mode]);if(mode==='steward'&&o.t==='lamp'){
+ if(o){const info=sim.stats(o.t,o.v,habitats[mode],mode);if(mode==='steward'&&o.t==='lamp'){
   const water=loops(board),habitat=habitats.steward,enabled=sim.lampEnabled(o);
   const on=board.slice(),off=board.slice();
   on[selected]={...o,enabled:true};off[selected]={...o,enabled:false};

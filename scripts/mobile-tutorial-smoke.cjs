@@ -157,7 +157,21 @@ async function main() {
     // solar early must not tell the grower to add more power while the
     // return is missing a bed. The HUD should agree with the workbench.
     await resize(1100,900);
+    // Creative cards and inspector must describe the click-based rules
+    // rather than the hourly Stewardship budget.
+    await click('#palette [data-tool="bed"]');
+    assert.match(await evaluate(`document.querySelector('#field-cards').textContent`),/23% of full maturity per Let it grow click/);
+    await click('#field-dialog form button');
+    await click('#palette [data-tool="inspect"]');
+    await click('#scene [data-tile="17"]');
+    assert.match(await evaluate(`document.querySelector('#observe .inspect-stats').textContent`),/30% of full maturity per Let it grow click/);
+    await click('#palette [data-tool="battery"]');
+    assert.match(await evaluate(`document.querySelector('#field-cards').textContent`),/Decorative storage in Creative/);
+    await click('#field-dialog form button');
     await click('#steward');
+    await click('#palette [data-tool="bed"]');
+    assert.match(await evaluate(`document.querySelector('#field-cards').textContent`),/25 powered hours/);
+    await click('#field-dialog form button');
     const readHint=()=>evaluate(`document.getElementById('farm-hint').textContent`);
     const readFlow=()=>evaluate(`document.getElementById('flow').textContent`);
     const build=async(tool,tile)=>{
