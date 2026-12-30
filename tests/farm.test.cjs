@@ -754,7 +754,7 @@ test('Steward inspection explains the cost of each disconnected powered part bef
  assert.doesNotMatch(inspect(30),/hours of circulation/);
 });
 
-test('Steward connected pipe inspector previews which beds lose circulation if the return path is removed',()=>{
+test('Steward connected part inspector previews which surviving beds lose circulation if a part is removed',()=>{
  const fs=require('node:fs'),vm=require('node:vm');
  const source=fs.readFileSync(require.resolve('../dist/greenhouse.js'),'utf8');
  const fn=source.slice(source.indexOf('function detail(){'),source.indexOf('function refresh(){'));
@@ -766,13 +766,17 @@ test('Steward connected pipe inspector previews which beds lose circulation if t
   vm.runInNewContext(fn+'\ndetail()',{
    $:()=>box,board,farm,mode,selected,habitats:{steward:'mountain',creative:'mountain'},sim:s,loops:g.loops,energy:g.energy,
    advanceHours:6,watery:o=>['tank','pipe','filter','bed'].includes(o.t),renderInspectShortcut(){},
-   data:{pipe:{copper:['Copper finish','Pipe']}},listStats:info=>{lines=Array.from(info);return {};},document:{createElement:()=>({})}
+   data:{pipe:{copper:['Copper finish','Pipe']},tank:{goldfish:['Goldfish','Fish']},filter:{clay:['Clay media','Filter']},bed:{lettuce:['Lettuce','Crop']}},listStats:info=>{lines=Array.from(info);return {};},document:{createElement:()=>({})},locked:()=>true,cropStatus:g.cropStatus
   });
   return lines.join(' ');
  }
  const before=structuredClone({board,farm});
  assert.match(inspect(10),/Removing this pipe: 1 of 2 connected beds loses its filtered return path/);
  assert.match(inspect(10),/Disconnected pump demand: 0 → 20 W/);
+ assert.match(inspect(9),/Removing this tank: 1 of 2 connected beds loses its filtered return path/);
+ assert.match(inspect(9),/Next 6 hours if removed: 3 → 6 hours of circulation · 0 → 0 Wh/);
+ assert.match(inspect(18),/Removing this filter: 1 of 2 connected beds loses its filtered return path/);
+ assert.match(inspect(17),/Removing this grow bed: no other connected beds lose their filtered return path/);
  assert.deepEqual({board,farm},before);
  assert.doesNotMatch(inspect(10,'creative'),/Removing this pipe/);
  board[31]=null;

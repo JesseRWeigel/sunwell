@@ -153,6 +153,32 @@ async function main() {
     await touch('#lessonNext');
     await until(async()=> (await state()).hidden===true,'guide hidden');
     console.log('Sunwell actual Chrome mobile touch smoke passed: 390→1100→390, east crop, solar tap, guide completion.');
+    // Load a deterministic Stewardship farm into the isolated test profile.
+    // Verify the real inspector and actual remove/advance/undo actions agree.
+    await resize(1100,900);
+    await evaluate(`(()=>{
+      const board=Array(40).fill(null);
+      for(const [i,t,v] of [[9,'tank','goldfish'],[10,'pipe','copper'],[17,'bed','lettuce'],[18,'filter','clay'],[13,'solar','silicon'],[14,'battery','starter'],[30,'tank','goldfish'],[31,'pipe','copper'],[38,'bed','lettuce'],[39,'filter','clay']])board[i]={t,v,g:0};
+      localStorage.setItem('sunwell-workshop-1',JSON.stringify({mode:'steward',advanceHours:6}));
+      localStorage.setItem('sunwell-workshop-1-farm',JSON.stringify({board,farm:{hour:18,day:1,charge:120,nightHours:0,achieved:{loop:true},journal:{},seedBank:{}}}));
+    })()`);
+    await call('Page.reload');
+    await until(async()=>evaluate(`document.querySelector('#farm-clock')?.textContent.includes('18:00')`),'Stewardship fixture');
+    await click('#scene [data-tile="9"]');
+    const readInspector=()=>evaluate(`document.querySelector('#observe .inspect-stats')?.textContent || ''`);
+    const inspection=await until(async()=>{const x=await readInspector();return x.includes('Removing this tank')?x:null;},'connected tank removal forecast');
+    assert.match(inspection,/1 of 2 connected beds loses its filtered return path/);
+    assert.match(inspection,/3 → 6 hours of circulation · 0 → 0 Wh/);
+    await click('#palette [data-tool="erase"]');
+    await click('#scene [data-tile="9"]');
+    const prediction=await evaluate(`document.getElementById('farm-next').textContent`);
+    assert.match(prediction,/1 bed grows · 0 Wh left/);
+    await click('#grow');
+    assert.match(await evaluate(`document.getElementById('farm-charge').textContent`),/^0 \/ 280 Wh$/);
+    await click('#undo'); await click('#undo');
+    assert.match(await evaluate(`document.getElementById('farm-charge').textContent`),/^120 \/ 280 Wh$/);
+    console.log('Sunwell actual Chrome Stewardship removal forecast, remove, advance and Undo passed.');
+
   } finally {
     for (const {timer,reject} of pending.values()) {clearTimeout(timer);reject(new Error('CDP closed'));}
     socket?.close();
