@@ -7,6 +7,7 @@
   min-height:44px; padding:5px 12px; border:1px solid transparent; border-radius:10px;
   color:var(--hud-soft); background:transparent; font-size:.78rem; font-weight:650;
 }
+#game #terrace-view button:disabled { opacity:.45; cursor:not-allowed; }
 #game #terrace-view button[aria-pressed=true] {
   color:#272c1d; background:var(--hud-brass); border-color:#fce7b1;
 }
