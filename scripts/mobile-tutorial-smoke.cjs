@@ -354,6 +354,29 @@ async function main() {
     assert.equal(await evaluate(`JSON.parse(localStorage.getItem('sunwell-workshop-1-farm')).board[10].t`),'pipe');
     await click('#palette [data-tool="inspect"]');
     console.log('Sunwell actual Chrome exact fractional maturity, disconnected harvest guidance, harvest and Undo passed.');
+    // On the narrow viewport, individual crop controls are below the
+    // board. After an action the focused tile must be visibly in frame.
+    await resize(390,844);
+    await touch('#terrace-view [data-view=west]');
+    await touch('#scene [data-tile="17"]');
+    const cropAction = async (label, key) => {
+      const selector='#observe button.crop';
+      const index=await evaluate(`Array.from(document.querySelectorAll('${selector}')).findIndex(b=>b.textContent===${JSON.stringify(label)})`);
+      assert.ok(index>=0);
+      // Keyboard activation of the actual visible inspector button.
+      await evaluate(`(()=>{const b=document.querySelectorAll('${selector}')[${index}];b.scrollIntoView({block:'center'});b.focus();})()`);
+      await call('Input.dispatchKeyEvent',{type:'keyDown',key:'Enter',code:'Enter',windowsVirtualKeyCode:13});
+      await call('Input.dispatchKeyEvent',{type:'keyUp',key:'Enter',code:'Enter',windowsVirtualKeyCode:13});
+      await until(toolEntry,label+' returns to visible board');
+      assert.equal(await evaluate(`document.activeElement.dataset.tile`),'17');
+      assert.equal(await evaluate(`JSON.parse(localStorage.getItem('sunwell-workshop-1-farm')).farm.journal.lettuce.${key}`),1);
+      await touch('#undo');
+    };
+    await cropAction('Harvest','harvest');
+    await cropAction('Collect seeds','seeds');
+    await resize(1100,900);
+    console.log('Sunwell actual Chrome mobile individual harvest and seed collection resume visible board focus.');
+
     // Independent mode histories survive a switch, including the exact
     // farm clock and a Creative placement. Undo must not cross modes.
     await click('#creative');
