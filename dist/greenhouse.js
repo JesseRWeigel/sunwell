@@ -631,9 +631,10 @@ $('steward').onclick=()=>setMode('steward');
 $('habitat').onclick=()=>{
  $('field-title').textContent='Choose a habitat';$('field-cards').replaceChildren();
  const water=mode==='steward'?loops(board):null;
+ const currentCreative=water?null:mature(board,habitats.creative);
  for(const [k,h] of Object.entries(sim.habitats)){
   const card=document.createElement('article'), head=document.createElement('h3'),desc=document.createElement('p'),btn=document.createElement('button');
-  card.className='part-card';head.textContent=h.name;desc.textContent=h.summary;
+  card.className='part-card';head.textContent=h.name;desc.textContent=water?h.summary:(k==='mountain'?'Sheltered stone terraces; cool water favors trout over tilapia.':'A sunny coastal terrace; warmer water favors tilapia over trout.')+' Creative solar power is unchanged between habitats.';
   btn.type='button';btn.textContent=k===habitats[mode]?'Current habitat':'Move here';
   btn.onclick=()=>{field.close();if(k!==habitats[mode])commit(board,'Moved to '+h.name+'. Your layout stayed with you; Undo returns you to the earlier habitat.',farm,k);};
   card.append(head,desc);
@@ -655,6 +656,20 @@ $('habitat').onclick=()=>{
     lines.push((outlook.current?'Until dawn: ':'Tonight: ')+outlook.powered+' of '+outlook.hours+' hours of circulation · '+outlook.dawnCharge+' Wh left at dawn.');
    }
    card.append(listStats(lines));
+  }else{
+   const projected=mature(board,k);
+   const immature=board.filter(o=>o?.t==='bed'&&o.g<1).length;
+   const growing=projected.filter((o,i)=>o?.t==='bed'&&o.g>board[i].g).length;
+   const ready=projected.filter((o,i)=>o?.t==='bed'&&board[i].g<1&&o.g>=1).length;
+   let faster=0,slower=0;
+   for(const [i,o] of projected.entries())if(o?.t==='bed'){
+    const diff=o.g-currentCreative[i].g;
+    if(diff>1e-9)faster++;else if(diff< -1e-9)slower++;
+   }
+   const outcome=growing?growing+' bed'+(growing===1?' grows':'s grow')+' · '+ready+(ready===1?' becomes':' become')+' mature':
+    'no crops grow'+(!immature?'; no immature beds':!energy(board)?'; add solar':'; complete a filtered return loop');
+   const comparison=k===habitats.creative?'Current habitat.':'Compared with current habitat: '+faster+' bed'+(faster===1?' grows':'s grow')+' faster · '+slower+' slower.';
+   card.append(listStats(['Next Let it grow: '+outcome+'.',comparison]));
   }
   card.append(btn);$('field-cards').append(card);
  }
