@@ -517,6 +517,9 @@ function palette(){for(const [t,name] of Object.entries(names)){
   const same=tool===t;tool=t;if(!same||!data[t]?.[variant])variant=Object.keys(data[t]||{})[0]||'';
   toolUI();drawPlacement();
   notice(tool==='inspect'?'Pick a tile to look closer.':tool==='erase'?'Select a tile to remove. Undo puts it back.':'Choose a part, then choose its tile.');
+  // Direct actions need the same return to the board as catalog choices.
+  // During guided play the lesson retains ownership of focus and camera.
+  if(!document.body.classList.contains('guided')&&(tool==='inspect'||tool==='erase'))focusPlacementBoard();
  };
  $('palette').append(b);
 }}
