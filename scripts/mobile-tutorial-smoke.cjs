@@ -360,16 +360,14 @@ async function main() {
     await touch('#terrace-view [data-view=west]');
     await touch('#scene [data-tile="17"]');
     const cropAction = async (label, key) => {
-      const selector='#observe button.crop';
-      const index=await evaluate(`Array.from(document.querySelectorAll('${selector}')).findIndex(b=>b.textContent===${JSON.stringify(label)})`);
-      assert.ok(index>=0);
-      // Keyboard activation of the actual visible inspector button.
-      await evaluate(`(()=>{const b=document.querySelectorAll('${selector}')[${index}];b.scrollIntoView({block:'center'});b.focus();})()`);
-      await call('Input.dispatchKeyEvent',{type:'keyDown',key:'Enter',code:'Enter',windowsVirtualKeyCode:13});
-      await call('Input.dispatchKeyEvent',{type:'keyUp',key:'Enter',code:'Enter',windowsVirtualKeyCode:13});
+      const selector=label==='Harvest'?'#observe button.crop:nth-last-child(2)':'#observe button.crop:last-child';
+      assert.equal(await evaluate(`document.querySelector(${JSON.stringify(selector)}).textContent`),label);
+      // The normal inspector mouse click focuses the action button, then
+      // the redraw must restore the web page's visible board entry.
+      await click(selector);
+      assert.equal(await evaluate(`JSON.parse(localStorage.getItem('sunwell-workshop-1-farm')).farm.journal.lettuce.${key}`),1);
       await until(toolEntry,label+' returns to visible board');
       assert.equal(await evaluate(`document.activeElement.dataset.tile`),'17');
-      assert.equal(await evaluate(`JSON.parse(localStorage.getItem('sunwell-workshop-1-farm')).farm.journal.lettuce.${key}`),1);
       await touch('#undo');
     };
     await cropAction('Harvest','harvest');
