@@ -248,3 +248,36 @@ test('all subsequent tracks stalling mutes cleanly without retrying the ended tr
   assert.ok(media.every(el=>el.paused));
   assert.equal(notices.length,1);
 });
+
+test('a stalled initial playback advances to the next available track and ignores late settlement',async t=>{
+  t.mock.timers.enable({apis:['setInterval','Date']});
+  const {media,button,notices}=setup(t);
+  let settle;
+  media[0].onPlay=()=>{
+    if(media[0].src===playlists.mountain[0])return new Promise((resolve,reject)=>{settle=reject;});
+    media[0].paused=false;return Promise.resolve();
+  };
+  button.click();
+  t.mock.timers.tick(5999);assert.equal(media[0].attempts,1);
+  t.mock.timers.tick(1);await flush();
+  assert.equal(media[0].src,playlists.mountain[1]);
+  assert.equal(media[0].attempts,2);
+  settle(new DOMException('Abandoned first source','AbortError'));await flush();
+  media[0].time(3);
+  assert.equal(button.attrs['aria-pressed'],'true');
+  assert.equal(media[0].paused,false);
+  assert.equal(media[0].volume,.63);
+  assert.deepEqual(notices,[]);
+});
+test('if all initial playback requests stall, the music button returns to muted',async t=>{
+  t.mock.timers.enable({apis:['setInterval','Date']});
+  const {media,button,notices}=setup(t,'coast');
+  const attempted=[];
+  media[0].onPlay=()=>{attempted.push(media[0].src);return new Promise(()=>{});};
+  button.click();
+  for(let i=0;i<4;i++)t.mock.timers.tick(6000);
+  assert.deepEqual(attempted,[...playlists.coast,'after-the-rain.ogg']);
+  assert.equal(button.attrs['aria-pressed'],'false');
+  assert.ok(media.every(el=>el.paused));
+  assert.match(notices[0],/could not play/i);
+});
