@@ -119,3 +119,5 @@
  .guided #game #inspect-shortcut:not([hidden]),.watching #game #inspect-shortcut:not([hidden]){display:none}
  #game #infoTitle:focus-visible{outline:2px solid var(--hud-brass);outline-offset:3px}
 }
+
+#game #creative-next{max-width:42ch;margin:0;text-align:center;font-size:.8rem;line-height:1.35;color:var(--hud-soft);overflow-wrap:anywhere}

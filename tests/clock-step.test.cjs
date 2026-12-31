@@ -24,7 +24,7 @@ function fixture(savedHours,mode='steward'){
  const handlers=source.slice(source.indexOf("$('grow').onclick"),source.indexOf("const viewToggle="));
  assert.ok(handlers.includes("$('clock-step').onchange"),'missing clock selection handler');
  const field=source.slice(source.indexOf('function fieldStatus(){'),source.indexOf('function setMode(next)'));
- return {nodes,writes,disk,api:new Function('document','localStorage','sim','loops','starter','describeAdvance','mature',
+ return {nodes,writes,disk,api:new Function('document','localStorage','sim','loops','starter','describeAdvance','mature','previewCreativeGrowth',
   `${definitions}${state}${field}
   function refresh(){fieldStatus();}
   ${handlers}
@@ -32,7 +32,7 @@ function fixture(savedHours,mode='steward'){
   return {forecast(){return forecast.textContent;},select(v){$('clock-step').value=v;$('clock-step').onchange();},
    grow(){$('grow').onclick();},snapshot(){return {board,farm,undos:undo.length,advanceHours};},
    inspectMode(m){mode=m;fieldStatus();}};
- `)(document,localStorage,sim,game.loops,()=>Array(40).fill(null),game.describeAdvance,game.mature)};
+ `)(document,localStorage,sim,game.loops,()=>Array(40).fill(null),game.describeAdvance,game.mature,game.previewCreativeGrowth)};
 }
 
 test('workbench offers accessible 1, 6, 12 and 24 hour controls, hidden initially in Creative',()=>{
