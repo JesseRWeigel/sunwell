@@ -424,6 +424,26 @@ async function main() {
     assert.equal(await evaluate(`document.getElementById('undo').disabled`),true);
     assert.equal(await evaluate(`JSON.parse(localStorage.getItem('sunwell-sandbox-1'))[0]`),null);
     console.log('Sunwell actual Chrome mode switch preserves newer stored layout and clears stale Undo.');
+    // A changed habitat with unchanged board bytes invalidates old Undo;
+    // switching mode must not revert other saved preferences either.
+    await click('#palette [data-tool="solar"]');
+    await click('#field-cards .part-card:first-child button');
+    await click('#scene [data-tile="0"]');
+    await click('#steward');
+    await evaluate(`(()=>{
+      const settings=JSON.parse(localStorage.getItem('sunwell-workshop-1'));
+      settings.habitats.creative='coast';settings.paused=true;settings.advanceHours=24;
+      localStorage.setItem('sunwell-workshop-1',JSON.stringify(settings));
+    })()`);
+    await click('#creative');
+    assert.equal(await evaluate(`JSON.parse(localStorage.getItem('sunwell-workshop-1')).habitats.creative`),'coast');
+    assert.match(await evaluate(`document.querySelector('.game-title .over').textContent`),/TIDEGLASS COAST/);
+    assert.equal(await evaluate(`document.body.classList.contains('paused')`),true);
+    assert.equal(await evaluate(`document.getElementById('undo').disabled`),true);
+    await click('#steward');
+    assert.equal(await evaluate(`document.getElementById('clock-step').value`),'24');
+    await click('#creative');
+    console.log('Sunwell actual Chrome mode switch retains newer habitat, scenery and clock settings.');
     // Creative's ideal rate differs from its real growth. Inspect a cold-
     // water trout/clay loop with only a glass panel in the coast habitat.
     await evaluate(`(()=>{

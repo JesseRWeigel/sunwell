@@ -12,7 +12,7 @@ function run(src) {
  const state=new Function('document','localStorage','window',`
   const W=1,H=1,starter=()=>[null],data={tank:{goldfish:['Goldfish']},bed:{lettuce:['Lettuce']},lamp:{jade:['Jade lantern']}};
   const sim={habitats:{mountain:{}},fresh:()=>({day:1,hour:0,charge:0}),milestones:{},readCropJournal:v=>v||{},readSeedBank:v=>v||{}};
-  const setPreview=()=>{},toolUI=()=>{},refresh=()=>{};
+  const setPreview=()=>{},toolUI=()=>{},refresh=()=>{},renderMotion=()=>{};
   ${section}
   ${switcher}
   return {edit(o,d){board=[o];farm={...farm,day:d};save();},setMode,snapshot:()=>({board,farm}),requiredLayout:a=>write(storeKey,a,false),warning:()=>typeof saveWarning==='undefined'?null:!saveWarning.hidden,retry:()=>typeof retrySave!=='undefined'&&retrySave.onclick()};
@@ -51,11 +51,11 @@ test('mode switches retain isolated session Undo histories, but discard a stale 
  const undoHandler=src.slice(src.indexOf("$('undo').onclick"),src.indexOf("$('grow').onclick"));
  const api=new Function('document','localStorage','window','sim','loops','starter',`
   const W=8,H=5,data={tank:{goldfish:1},bed:{lettuce:1}};
-  const setPreview=()=>{},toolUI=()=>{},refresh=()=>false;
+  const setPreview=()=>{},toolUI=()=>{},refresh=()=>false,renderMotion=()=>{};
   ${section}
   ${switcher}
   ${undoHandler}
-  return {edit(tile,part){const next=board.slice();next[tile]=part;commit(next,'test edit');},setMode,undo:()=>$('undo').onclick(),snapshot:()=>({board,farm,undos:undo.length})};
+  return {edit(tile,part){const next=board.slice();next[tile]=part;commit(next,'test edit');},setMode,undo:()=>$('undo').onclick(),snapshot:()=>({board,farm,undos:undo.length,habitat:habitats[mode],paused,advanceHours})};
  `)(doc,localStorage,{},s,g.loops,()=>Array(40).fill(null));
  const tank=g.item('tank','goldfish'),bed=g.item('bed','lettuce');
  api.edit(9,tank);api.setMode('steward');api.edit(17,bed);
@@ -83,4 +83,15 @@ test('mode switches retain isolated session Undo histories, but discard a stale 
  assert.equal(api.snapshot().undos,0);
  assert.deepEqual(api.snapshot().board[21],tank);
  assert.equal(api.snapshot().board[20],null);
+ // A habitat-only change leaves identical layout bytes; its old Undo
+ // must still be dropped and a passive mode switch must retain new settings.
+ api.edit(22,bed);api.setMode('creative');
+ const newerSettings={mode:'steward',habitats:{creative:'mountain',steward:'coast'},paused:true,advanceHours:24};
+ disk.set('sunwell-workshop-1',JSON.stringify(newerSettings));
+ api.setMode('steward');
+ assert.deepEqual(JSON.parse(disk.get('sunwell-workshop-1')),newerSettings);
+ assert.equal(api.snapshot().habitat,'coast');
+ assert.equal(api.snapshot().paused,true);
+ assert.equal(api.snapshot().advanceHours,24);
+ assert.equal(api.snapshot().undos,0);
 });

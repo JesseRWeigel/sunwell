@@ -655,11 +655,19 @@ function fieldStatus(){
 function setMode(next){
  if(mode===next||document.body.classList.contains('guided'))return;
  window.sunwellTutorial?.dismissConfirmation?.();
- undoHistory.set(mode,{snapshot:currentSnapshot,undo});
+ undoHistory.set(mode,{snapshot:currentSnapshot,habitat:habitats[mode],undo});
+ // A mode switch changes the active workbench, not its settings. Adopt
+ // validated saved settings before writing the selected mode so another
+ // tab's newer habitat, clock step and scenery preference are preserved.
+ const latest=read(settingsKey);
+ for(const k of Object.keys(habitats))if(Object.hasOwn(sim.habitats,latest?.habitats?.[k]))habitats[k]=latest.habitats[k];
+ if(typeof latest?.paused==='boolean')paused=latest.paused;
+ if(clockSteps.includes(latest?.advanceHours))advanceHours=latest.advanceHours;
+ renderMotion();
  mode=next;saveSettings();loadMode();currentSnapshot=modeSnapshot();
  const history=undoHistory.get(mode);
  // Do not apply an old Undo stack to a layout changed in storage by another tab.
- undo=history?.snapshot===currentSnapshot?history.undo:[];undoHistory.delete(mode);
+ undo=history?.snapshot===currentSnapshot&&history.habitat===habitats[mode]?history.undo:[];undoHistory.delete(mode);
  selected=-1;focus=0;tool='inspect';variant='';setPreview(null);toolUI();
  $('notice').textContent='Choose a tile or a tool.';
  $('farm-notice').textContent='';refresh();
