@@ -71,4 +71,16 @@ test('mode switches retain isolated session Undo histories, but discard a stale 
  api.setMode('steward');assert.equal(api.snapshot().undos,0);
  assert.deepEqual(api.snapshot().board[19],tank);
  api.undo();assert.deepEqual(api.snapshot().board[19],tank);
+ // Another tab edits the CURRENT mode. Merely visiting the other workbench
+ // must not write the stale board over it or keep the obsolete Undo stack.
+ api.edit(20,bed);
+ const newer=JSON.parse(disk.get('sunwell-workshop-1-farm'));
+ newer.board[20]=null;newer.board[21]=tank;
+ disk.set('sunwell-workshop-1-farm',JSON.stringify(newer));
+ api.setMode('creative');
+ assert.deepEqual(JSON.parse(disk.get('sunwell-workshop-1-farm')).board[21],tank);
+ api.setMode('steward');
+ assert.equal(api.snapshot().undos,0);
+ assert.deepEqual(api.snapshot().board[21],tank);
+ assert.equal(api.snapshot().board[20],null);
 });

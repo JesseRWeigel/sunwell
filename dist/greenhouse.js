@@ -161,7 +161,14 @@ function loadMode(){
  }
 }
 loadMode();
-const save=()=>{if(mode==='creative')write(storeKey,board);else write(settingsKey+'-farm',{board,farm});};
+// Keep the snapshot this workbench actually loaded or wrote. A passive mode
+// switch must not overwrite newer edits made in a second tab.
+let currentSnapshot=modeSnapshot();
+const save=()=>{
+ const payload=mode==='creative'?board:{board,farm};
+ write(mode==='creative'?storeKey:settingsKey+'-farm',payload);
+ currentSnapshot=JSON.stringify(payload);
+};
 const saveSettings=()=>write(settingsKey,{mode,habitats,paused,advanceHours});
 const notice=msg=>{$('notice').textContent=msg;$('farm-notice').textContent=mode==='steward'?msg:'';};
 const commit=(next,msg,nextFarm=farm,nextHabitat=habitats[mode])=>{
@@ -648,11 +655,11 @@ function fieldStatus(){
 function setMode(next){
  if(mode===next||document.body.classList.contains('guided'))return;
  window.sunwellTutorial?.dismissConfirmation?.();
- save();undoHistory.set(mode,{snapshot:modeSnapshot(),undo});
- mode=next;saveSettings();loadMode();
+ undoHistory.set(mode,{snapshot:currentSnapshot,undo});
+ mode=next;saveSettings();loadMode();currentSnapshot=modeSnapshot();
  const history=undoHistory.get(mode);
  // Do not apply an old Undo stack to a layout changed in storage by another tab.
- undo=history?.snapshot===modeSnapshot()?history.undo:[];undoHistory.delete(mode);
+ undo=history?.snapshot===currentSnapshot?history.undo:[];undoHistory.delete(mode);
  selected=-1;focus=0;tool='inspect';variant='';setPreview(null);toolUI();
  $('notice').textContent='Choose a tile or a tool.';
  $('farm-notice').textContent='';refresh();
@@ -1115,7 +1122,7 @@ window.sunwellTutorial?.initialize({
   if(requireSave&&!write(storeKey,next,false))return false;
   // A fresh guide must start with the default part, not the previously armed variant.
   board=next;undo=[];selected=-1;focus=0;tool='inspect';variant='';previewTile=null;
-  if(!requireSave)save();
+  if(!requireSave)save();else currentSnapshot=JSON.stringify(board);
   refresh();
   return true;
  },

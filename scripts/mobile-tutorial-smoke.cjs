@@ -408,6 +408,22 @@ async function main() {
     assert.deepEqual(await evaluate(`JSON.parse(localStorage.getItem('sunwell-sandbox-1'))`),beforeCreative);
     assert.equal(await evaluate(`document.getElementById('undo').disabled`),true);
     console.log('Sunwell actual Chrome separate mode Undo histories passed.');
+    // Model another tab writing the shared localStorage after a real edit.
+    // Merely switching workbenches cannot overwrite that newer layout.
+    await click('#palette [data-tool="solar"]');
+    await click('#field-cards .part-card:first-child button');
+    await click('#scene [data-tile="0"]');
+    await evaluate(`(()=>{
+      const board=JSON.parse(localStorage.getItem('sunwell-sandbox-1'));
+      board[0]=null;board[1]={t:'solar',v:'glass',g:0};
+      localStorage.setItem('sunwell-sandbox-1',JSON.stringify(board));
+    })()`);
+    await click('#steward');
+    assert.equal(await evaluate(`JSON.parse(localStorage.getItem('sunwell-sandbox-1'))[1]?.v`),'glass');
+    await click('#creative');
+    assert.equal(await evaluate(`document.getElementById('undo').disabled`),true);
+    assert.equal(await evaluate(`JSON.parse(localStorage.getItem('sunwell-sandbox-1'))[0]`),null);
+    console.log('Sunwell actual Chrome mode switch preserves newer stored layout and clears stale Undo.');
     // Creative's ideal rate differs from its real growth. Inspect a cold-
     // water trout/clay loop with only a glass panel in the coast habitat.
     await evaluate(`(()=>{
