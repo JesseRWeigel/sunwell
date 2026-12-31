@@ -104,7 +104,8 @@ function budget(board,water,state,habitat='mountain'){
  const capacity=sum(items.filter(o=>o.t==='battery'),o=>r(o).wh);
  const rated=sum(items.filter(o=>o.t==='solar'),o=>r(o).watts);
  const darkness=atNight(state.hour);
- const solar=darkness?0:Math.round(rated*habitatRules.sun);
+ const daylightSolar=Math.round(rated*habitatRules.sun);
+ const solar=darkness?0:daylightSolar;
  const pumpPart=o=>o?.t==='tank'||o?.t==='filter';
  const pump=sum(items.filter(pumpPart),o=>r(o).watts);
  const unconnectedPump=board.reduce((n,o,i)=>n+(pumpPart(o)&&!water.wet.has(i)?r(o).watts:0),0);
@@ -129,7 +130,7 @@ function budget(board,water,state,habitat='mountain'){
    }
    waste+=load;filter+=room;crops+=need;nutrients+=feed;
  }
- return {capacity,rated,solar,pump,unconnectedPump,lamps,charge,pumpOn,lampsOn,darkness,tileStats,waste,filter,nutrients,crops,
+ return {capacity,rated,daylightSolar,solar,pump,unconnectedPump,lamps,charge,pumpOn,lampsOn,darkness,tileStats,waste,filter,nutrients,crops,
    nextCharge:Math.max(0,Math.min(capacity,charge+solar-(pumpOn?pump:0)-(lampsOn?lamps:0)))};
 }
 // This reports actual served demand in the current game hour, not merely solar output.
@@ -214,9 +215,15 @@ function overnightOutlook(board,water,state,habitat){
 }
 // Distinguish absent storage from storage that needs to recharge.
 function nightPumpWarning(b){
- if(!b.capacity)return {label:'battery needed',hint:'Nighttime: add a battery to store daytime solar power.'};
- if(!b.charge)return {label:'battery empty',hint:'Nighttime: the battery is empty. Advance time into daylight to recharge.'};
- return {label:'low battery charge',hint:'Nighttime: the remaining charge cannot run the pump for an hour. Recharge in daylight or reduce the load.'};
+ const label=!b.capacity?'battery needed':!b.charge?'battery empty':'low battery charge';
+ const reason=!b.capacity?'no battery is installed.':!b.charge?'the battery is empty.':'the remaining charge cannot run the pump for an hour.';
+ // Panels that are absent or only cover the daytime pump cannot provide
+ // continuous circulation and a reliable nightly reserve at the same time.
+ const generation=!b.daylightSolar?'Add solar for daytime power.':
+  b.daylightSolar<=b.pump?'Daytime solar supplies '+b.daylightSolar+' W against '+b.pump+' W of pump demand. Add more solar or reduce that load to charge while circulating.':'';
+ const storage=!b.capacity?' Add a battery to store daytime solar power.':'';
+ if(generation||storage)return {label,hint:'Nighttime: '+reason+(generation?' '+generation:'')+storage};
+ return {label,hint:'Nighttime: '+reason+(!b.charge?' Advance time into daylight to recharge.':' Recharge in daylight or reduce the load.')};
 }
 // Describe an inspected tile's conditions separately from the raw game units.
 function loopConditions(link,pumpOn){

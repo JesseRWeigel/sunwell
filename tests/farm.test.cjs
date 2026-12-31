@@ -979,3 +979,22 @@ test('first harvest guidance stays actionable even if the mature crop is disconn
  render(s.tendMatureBeds(board,farm,'harvest').next);
  assert.doesNotMatch($('farm-goal').textContent,/Harvest all/);
 });
+
+test('nighttime pump guidance does not promise a recharge without adequate daytime generation',()=>{
+ const a=make({battery:true}),state={...s.fresh(),hour:1};
+ a[13]=null;
+ let b=s.budget(a,g.loops(a),state);
+ assert.match(s.nightPumpWarning(b).hint,/add solar/i);
+ assert.doesNotMatch(s.nightPumpWarning(b).hint,/advance time into daylight to recharge/i);
+ a[13]=g.item('solar','glass');a[30]=g.item('tank','trout');
+ b=s.budget(a,g.loops(a),state,'mountain');
+ assert.equal(b.pump,54);
+ assert.equal(b.daylightSolar,51);
+ assert.match(s.nightPumpWarning(b).hint,/51 W.*54 W.*more solar.*reduce/i);
+ b=s.budget(a,g.loops(a),state,'coast');
+ assert.equal(b.daylightSolar,60);
+ assert.match(s.nightPumpWarning(b).hint,/advance time into daylight to recharge/i);
+ a[14]=null;a[13]=null;
+ b=s.budget(a,g.loops(a),state);
+ assert.match(s.nightPumpWarning(b).hint,/add solar.*battery/i);
+});

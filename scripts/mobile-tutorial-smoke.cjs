@@ -267,6 +267,25 @@ async function main() {
     const updated=await readInspector();
     assert.match(updated,/Harvest forecast with this layout: Day 3 · 09:00 \(in 33 hours\)/);
     console.log('Sunwell actual Chrome harvest outlook updates with farm clock.');
+    // A battery alone cannot recharge at dawn. Give actionable advice
+    // until solar has been added, then use the normal daybreak instruction.
+    await evaluate(`(()=>{
+      const board=Array(40).fill(null);
+      for(const [i,t,v] of [[9,'tank','goldfish'],[10,'pipe','copper'],[17,'bed','lettuce'],[18,'filter','clay'],[14,'battery','starter']])board[i]={t,v,g:0};
+      localStorage.setItem('sunwell-workshop-1',JSON.stringify({mode:'steward',advanceHours:6}));
+      localStorage.setItem('sunwell-workshop-1-farm',JSON.stringify({board,farm:{hour:1,day:2,charge:0,nightHours:0,achieved:{loop:true},journal:{},seedBank:{}}}));
+    })()`);
+    await call('Page.reload');
+    await until(async()=>evaluate(`document.querySelector('#farm-clock')?.textContent.includes('01:00')`),'night generation fixture');
+    assert.match(await readHint(),/battery is empty.*add solar/i);
+    assert.doesNotMatch(await readHint(),/advance time into daylight to recharge/i);
+    await click('#palette [data-tool="solar"]');
+    await click('#field-cards .part-card:first-child button');
+    await click('#scene [data-tile="13"]');
+    assert.match(await readHint(),/advance time into daylight to recharge/i);
+    await click('#grow'); await click('#grow');
+    assert.ok(await evaluate(`JSON.parse(localStorage.getItem('sunwell-workshop-1-farm')).farm.charge>0`));
+    console.log('Sunwell actual Chrome nighttime missing-generation guidance and recharge passed.');
     // A 54 W load is above mountain's 51 W glass panel but below coast's
     // 60 W. Compare both habitats before moving, then check actual growth.
     await evaluate(`(()=>{
