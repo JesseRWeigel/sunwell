@@ -105,4 +105,59 @@ test('mode switches retain isolated session Undo histories, but discard a stale 
  assert.deepEqual(JSON.parse(disk.get('sunwell-workshop-1')),{mode:'creative',habitats:{creative:'coast',steward:'mountain'},paused:false,advanceHours:12});
  api.setClock(6);
  assert.deepEqual(JSON.parse(disk.get('sunwell-workshop-1')),{mode:'creative',habitats:{creative:'coast',steward:'mountain'},paused:false,advanceHours:6});
+ // An explicit Undo after another tab updates the active Stewardship
+ // workbench must likewise keep the newer persisted layout intact.
+ api.edit(24,tank);
+ const latest=JSON.parse(disk.get('sunwell-workshop-1-farm'));
+ latest.board[24]=null;latest.board[25]=bed;
+ disk.set('sunwell-workshop-1-farm',JSON.stringify(latest));
+ api.undo();
+ assert.deepEqual(JSON.parse(disk.get('sunwell-workshop-1-farm')),latest);
+ assert.equal(api.snapshot().board[24],null);
+});
+
+test('stale layout edits and save retries preserve a newer other-tab save',()=>{
+ const src=fs.readFileSync(require.resolve('../dist/greenhouse.js'),'utf8');
+ const section=src.slice(src.indexOf("const $=id=>"),src.indexOf("const notice=msg"));
+ const switcher=src.slice(src.indexOf("function setMode(next)"),src.indexOf("$('creative').onclick"));
+ const node=()=>({before(){},append(){},setAttribute(){},querySelector(){return null;}});
+ const elems=new Map(),doc={createElement:node,getElementById(id){if(!elems.has(id))elems.set(id,node());return elems.get(id);},body:{classList:{contains:()=>false}}};
+ const disk=new Map();let failing=false;
+ const localStorage={getItem:k=>disk.get(k)??null,setItem(k,v){if(failing)throw Error('QuotaExceededError');disk.set(k,v);}};
+ const state=new Function('document','localStorage','window',`
+  const W=1,H=1,starter=()=>[null],data={tank:{goldfish:1},bed:{lettuce:1}};
+  const sim={habitats:{mountain:{}},fresh:()=>({day:1,hour:0,charge:0}),milestones:{},readCropJournal:v=>v||{},readSeedBank:v=>v||{}};
+  const setPreview=()=>{},toolUI=()=>{},refresh=()=>{},renderMotion=()=>{};
+  ${section}
+  ${switcher}
+  return {edit(o,d){board=[o];farm={...farm,day:d};save();},setMode,snapshot:()=>({board,farm}),warning:()=>!saveWarning.hidden,status:()=>saveStatus.textContent,retry:()=>retrySave.onclick()};
+ `)(doc,localStorage,{});
+ const a={t:'tank',v:'goldfish',g:0},b={t:'bed',v:'lettuce',g:.5};
+ const key='sunwell-sandbox-1';
+ state.edit(a,1);
+ // Other tab changes the layout after this one loads.
+ disk.set(key,JSON.stringify([b]));
+ state.edit(null,1);
+ assert.deepEqual(JSON.parse(disk.get(key)),[b]);
+ assert.deepEqual(state.snapshot().board,[null]);
+ assert.equal(state.warning(),true);
+ assert.match(state.status(),/another tab/i);
+ state.retry();assert.deepEqual(JSON.parse(disk.get(key)),[b]);
+ assert.equal(state.warning(),true);
+ // Independent Stewardship layout is still writable.
+ state.setMode('steward');state.edit(a,6);
+ assert.equal(JSON.parse(disk.get('sunwell-workshop-1-farm')).farm.day,6);
+ state.setMode('creative');state.retry();
+ assert.deepEqual(JSON.parse(disk.get(key)),[b]);
+ assert.deepEqual(state.snapshot().board,[null]);
+ // A retry after an ordinary storage error must not overwrite a save
+ // that arrived in the meantime, even in a different workbench.
+ const farmKey='sunwell-workshop-1-farm';
+ state.setMode('steward');failing=true;state.edit(b,7);
+ const newer=JSON.parse(disk.get(farmKey));newer.farm.day=8;
+ disk.set(farmKey,JSON.stringify(newer));
+ failing=false;state.retry();
+ assert.deepEqual(JSON.parse(disk.get(farmKey)),newer);
+ assert.equal(state.snapshot().farm.day,7);
+ assert.match(state.status(),/another tab/i);
 });

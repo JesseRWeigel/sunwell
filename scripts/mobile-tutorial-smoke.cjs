@@ -516,6 +516,28 @@ async function main() {
     await click('#steward');
     assert.equal(await evaluate(`document.getElementById('creative-next').hidden`),true);
     console.log('Sunwell actual Chrome Creative workbench forecast, partial progress, blocked no-op and Undo passed.');
+    // Simulate another tab's explicit write after this tab completes a real
+    // growth action. Undo and Retry saving must preserve the newer layout.
+    await click('#creative');
+    await click('#grow');
+    const newerLayout=await evaluate(`(()=>{
+      const key='sunwell-sandbox-1',board=JSON.parse(localStorage.getItem(key));
+      board[38]={t:'solar',v:'glass',g:0};
+      localStorage.setItem(key,JSON.stringify(board));return board;
+    })()`);
+    assert.equal(newerLayout[17].g,1);
+    await click('#undo');
+    const retrySelector='button[data-save-retry]';
+    const savedCreative=()=>evaluate(`JSON.parse(localStorage.getItem('sunwell-sandbox-1'))`);
+    assert.deepEqual(await savedCreative(),newerLayout);
+    assert.match(await evaluate(`document.querySelector('${retrySelector}').parentElement.textContent`),/Another tab saved a newer greenhouse/);
+    await click(retrySelector);
+    assert.deepEqual(await savedCreative(),newerLayout);
+    await call('Page.reload');
+    await until(async()=>evaluate(`document.querySelector('#scene [data-tile="38"]')?.getAttribute('aria-label').includes('Solar glass')`),'newer layout after reload');
+    assert.equal(await evaluate(`document.querySelector('${retrySelector}').parentElement.hidden`),true);
+    assert.deepEqual(await savedCreative(),newerLayout);
+    console.log('Sunwell actual Chrome stale Undo and Retry preserve a newer stored layout.');
     // Exercise the real music toggle using simulated media promises, without
     // playback: a slow first source must not leave the control silently enabled.
     await evaluate(`(()=>{
