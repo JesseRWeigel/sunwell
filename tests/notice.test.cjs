@@ -30,7 +30,7 @@ test('Creative and guide feedback is visible, except during the uncluttered watc
   const document={body:{classList:{contains:name=>name==='guided'&&guided}},querySelector:()=>$('over')};
   vm.runInNewContext(fieldStatus+'\nfieldStatus();',{
     $, document,mode,watch,board:Array(40).fill(null),farm:s.fresh(),advanceHours:6,
-    habitats:{creative:'mountain',steward:'mountain'},sim:s,loops:g.loops,describeAdvance:g.describeAdvance,forecast:$('farm-next')
+    habitats:{creative:'mountain',steward:'mountain'},sim:s,loops:g.loops,describeAdvance:g.describeAdvance,previewCreativeGrowth:g.previewCreativeGrowth,forecast:$('farm-next')
   });
   assert.equal(classes.has('sr-only'),hidden,`${mode}, watch ${watch}, guide ${guided}`);
  }

@@ -81,7 +81,7 @@ function loops(a,habitat='mountain'){const wet=new Set(), growth=new Map(), link
  }
  return {wet,growth,groups,links};}
 function energy(a){return a.reduce((n,o)=>n+(o?.t==='solar'?sim.creativePower[o.v]:0),0);}
-function mature(a,habitat='mountain'){const water=loops(a,habitat);return a.map((o,i)=>o?.t==='bed'&&o.g<1&&water.growth.has(i)&&energy(a)>0?{...o,g:Math.min(1,o.g+sim.creativeGrowth[o.v]*water.growth.get(i)*Math.min(1,energy(a)/2))}:o);}
+function mature(a,habitat='mountain',water=loops(a,habitat)){const power=energy(a);return a.map((o,i)=>o?.t==='bed'&&o.g<1&&water.growth.has(i)&&power>0?{...o,g:Math.min(1,o.g+sim.creativeGrowth[o.v]*water.growth.get(i)*Math.min(1,power/2))}:o);}
 const cropStatus=g=>g>=1?'Mature and ready to harvest':Math.min(99,Math.round(g*100))+'% grown';
 function describeAdvance(board,{layout,next,stalled},water=loops(board),hours=6){
  const span=hours+(hours===1?' hour':' hours');
@@ -90,7 +90,23 @@ function describeAdvance(board,{layout,next,stalled},water=loops(board),hours=6)
  return 'Next '+span+': '+(growing===0?'no crops grow':growing===1?'1 bed grows':growing+' beds grow')+
   (stalled?' · circulation off for '+stalled+' of '+span:'')+' · '+next.charge+' Wh left in storage.';
 }
-if(typeof module!=='undefined')module.exports={starter,overlook,loops,neighbors,energy,mature,item,key,describeAdvance,samePart,cropStatus,movePart};
+// Creative growth is click-based. Share the exact projected result between
+// the workbench and the click handler so a blocked crop never looks mature.
+function previewCreativeGrowth(board,habitat){
+ const water=loops(board,habitat),layout=mature(board,habitat,water),powered=energy(board)>0;
+ let immature=0,growing=0,ready=0,disconnected=0;
+ for(const [i,part] of board.entries())if(part?.t==='bed'&&part.g<1){
+  immature++;
+  if(layout[i].g>part.g){growing++;if(layout[i].g>=1)ready++;}
+  if(!water.wet.has(i))disconnected++;
+ }
+ let outcome=!immature?(board.some(o=>o?.t==='bed')?'No immature beds. Inspect a mature bed to harvest or collect seeds.':'No crops planted. Add a grow bed.'):
+  (growing?growing+' bed'+(growing===1?' grows':'s grow')+' · '+ready+(ready===1?' becomes':' become')+' mature.':'No crops grow.');
+ if(immature&&!powered&&disconnected<immature)outcome+=' Add solar to circulate water.';
+ if(disconnected)outcome+=' '+disconnected+' immature bed'+(disconnected===1?' needs a':'s need a')+' filtered return loop.';
+ return {layout,outcome,growing};
+}
+if(typeof module!=='undefined')module.exports={starter,overlook,loops,neighbors,energy,mature,item,key,describeAdvance,samePart,cropStatus,movePart,previewCreativeGrowth};
 if(typeof document!=='undefined'){
 const $=id=>document.getElementById(id), S=$('scene'), storeKey='sunwell-sandbox-1';
 const forecast=document.createElement('p');
@@ -547,7 +563,15 @@ function fieldStatus(){
  forecast.hidden=true;
  $('grow').removeAttribute('aria-describedby');
  document.querySelector('.game-title .over').textContent=sim.habitats[habitats[mode]].name.toUpperCase();
- if(!isSteward)return;
+ const creativeNext=$('creative-next');
+ creativeNext.hidden=isSteward||watch||document.body.classList.contains('guided');
+ if(!isSteward){
+  if(!creativeNext.hidden){
+   creativeNext.textContent='Next Let it grow: '+previewCreativeGrowth(board,habitats.creative).outcome;
+   $('grow').setAttribute('aria-describedby',creativeNext.id);
+  }
+  return;
+ }
  const water=loops(board),b=sim.budget(board,water,farm,habitats.steward);
  if(water.wet.size||b.capacity){
   forecast.textContent=describeAdvance(board,sim.advance(board,water,farm,habitats.steward,advanceHours),water,advanceHours);
@@ -1016,7 +1040,7 @@ $('grow').onclick=()=>{
   const warning=dry===1?' An immature bed is not connected to a filtered return loop.':dry?' '+dry+' immature beds are not connected to filtered return loops.':'';
   commit(next.layout,message+warning,next.next);return;
  }
- const a=mature(board,habitats.creative);if(a.every((o,i)=>o===board[i])){$('notice').textContent='No bed needs time right now. Connect a closed, powered loop or plant something new.';return;}commit(a,'Time passed gently. Connected plants grew.');};
+ const {layout,outcome,growing}=previewCreativeGrowth(board,habitats.creative);if(!growing){notice(outcome);return;}commit(layout,outcome);};
 $('clock-step').onchange=()=>{
  const hours=Number($('clock-step').value);
  if(mode!=='steward'||watch||!clockSteps.includes(hours)||hours===advanceHours){$('clock-step').value=String(advanceHours);return;}

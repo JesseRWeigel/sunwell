@@ -79,3 +79,40 @@ test('Creative habitat cards compare next-click growth, not an inactive hourly s
  board[13]=g.item('solar','glass');board[10]=null;
  assert.match(render()[0],/no crops grow.*filtered return/);
 });
+
+test('Creative workbench previews exactly which plants can grow and why others cannot',()=>{
+ const vm=require('node:vm');
+ const field=source.slice(source.indexOf('function fieldStatus(){'),source.indexOf('function setMode(next)'));
+ const handler=source.slice(source.indexOf("$('grow').onclick="),source.indexOf("$('clock-step').onchange="));
+ const board=Array(40).fill(null);
+ for(const [i,t,v,growth] of [[9,'tank','trout'],[10,'pipe','copper'],[17,'bed','basil',.97],[18,'filter','clay'],[13,'solar','glass'],[39,'bed','lettuce',.2]])board[i]=g.item(t,v,growth);
+ const nodes=new Map(),$=id=>{
+  if(!nodes.has(id))nodes.set(id,{id,textContent:'',attributes:{},setAttribute(k,v){this.attributes[k]=v},removeAttribute(k){delete this.attributes[k]},classList:{toggle(){}}});
+  return nodes.get(id);
+ };
+ const document={body:{classList:{contains:name=>name==='guided'&&ctx.guided}},querySelector:()=>$('over')};
+ const commits=[];
+ const ctx={$,document,mode:'creative',watch:false,guided:false,board,farm:sim.fresh(),advanceHours:6,habitats:{creative:'coast',steward:'mountain'},sim,
+  loops:g.loops,mature:g.mature,energy:g.energy,describeAdvance:g.describeAdvance,previewCreativeGrowth:g.previewCreativeGrowth,forecast:$('farm-next'),
+  notice(msg){$('notice').textContent=msg},commit(next,msg){commits.push({next,msg})}};
+ vm.runInNewContext(field+'\n'+handler,ctx);
+ const render=()=>{ctx.fieldStatus();return $('creative-next').textContent};
+ const original=structuredClone(board);
+ assert.match(render(),/1 bed grows.*1 becomes mature.*1 immature bed needs a filtered return loop/i);
+ assert.equal($('creative-next').hidden,false);
+ assert.equal($('grow').attributes['aria-describedby'],'creative-next');
+ assert.deepEqual(board,original);
+ $('grow').onclick();
+ assert.deepEqual(commits[0].next,g.mature(board,'coast'));
+ assert.match(commits[0].msg,/1 bed grows.*1 becomes mature.*1 immature bed needs a filtered return loop/i);
+ board[13]=null;
+ assert.match(render(),/no crops grow.*add solar.*1 immature bed needs a filtered return loop/i);
+ $('grow').onclick();
+ assert.equal(commits.length,1,'no-op must not create an undo or commit');
+ assert.match($('notice').textContent,/no crops grow.*add solar.*1 immature bed needs a filtered return loop/i);
+ board[13]=g.item('solar','glass');board[17].g=1;board[39].g=1;
+ assert.match(render(),/no immature beds.*harvest/i);
+ ctx.guided=true;render();assert.equal($('creative-next').hidden,true);
+ assert.equal($('grow').attributes['aria-describedby'],undefined);
+ ctx.guided=false;ctx.watch=true;render();assert.equal($('creative-next').hidden,true);
+});

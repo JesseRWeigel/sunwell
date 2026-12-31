@@ -363,6 +363,31 @@ async function main() {
     assert.match(await readInspector(),/Next Let it grow: 0% grown → 6% grown/);
     assert.equal(await evaluate(`JSON.parse(localStorage.getItem('sunwell-workshop-1')).habitats.creative`),'coast');
     console.log('Sunwell actual Chrome Creative habitat preview, move, growth and Undo passed.');
+    // The workbench reveals blocked beds without selecting each one.
+    await evaluate(`(()=>{
+      const board=JSON.parse(localStorage.getItem('sunwell-sandbox-1'));
+      board[17].g=.97;board[39]={t:'bed',v:'lettuce',g:.2};
+      localStorage.setItem('sunwell-sandbox-1',JSON.stringify(board));
+    })()`);
+    await call('Page.reload');
+    await until(async()=>evaluate(`document.querySelector('#creative')?.getAttribute('aria-pressed')==='true' && !document.querySelector('#creative-next')?.hidden`),'Creative workbench preview');
+    const workbench=()=>evaluate(`document.getElementById('creative-next').textContent`);
+    assert.match(await workbench(),/1 bed grows.*1 becomes mature.*1 immature bed needs a filtered return loop/);
+    assert.equal(await evaluate(`document.getElementById('grow').getAttribute('aria-describedby')`),'creative-next');
+    await click('#grow');
+    assert.equal(await evaluate(`JSON.parse(localStorage.getItem('sunwell-sandbox-1'))[17].g`),1);
+    assert.equal(await evaluate(`JSON.parse(localStorage.getItem('sunwell-sandbox-1'))[39].g`),.2);
+    assert.match(await evaluate(`document.getElementById('notice').textContent`),/1 bed grows.*1 becomes mature.*1 immature bed needs a filtered return loop/);
+    assert.match(await workbench(),/No crops grow.*1 immature bed needs a filtered return loop/);
+    await click('#grow'); // no-op shouldn't create an undo step
+    await click('#undo');
+    assert.equal(await evaluate(`JSON.parse(localStorage.getItem('sunwell-sandbox-1'))[17].g`),.97);
+    assert.equal(await evaluate(`document.getElementById('undo').disabled`),true);
+    assert.match(await workbench(),/1 bed grows.*1 becomes mature/);
+    await click('#steward');
+    assert.equal(await evaluate(`document.getElementById('creative-next').hidden`),true);
+    console.log('Sunwell actual Chrome Creative workbench forecast, partial progress, blocked no-op and Undo passed.');
+
 
 
 
