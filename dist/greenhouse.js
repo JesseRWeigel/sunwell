@@ -108,34 +108,54 @@ function previewCreativeGrowth(board,habitat){
 }
 if(typeof module!=='undefined')module.exports={starter,overlook,loops,neighbors,energy,mature,item,key,describeAdvance,samePart,cropStatus,movePart,previewCreativeGrowth};
 if(typeof document!=='undefined'){
-const $=id=>document.getElementById(id), S=$('scene'), storeKey='sunwell-sandbox-1';
+const $=id=>document.getElementById(id), S=$('scene'), storeKey='sunwell-sandbox-1',settingsKey='sunwell-workshop-1',farmStoreKey=settingsKey+'-farm';
 const forecast=document.createElement('p');
 forecast.id='farm-next';
 $('farm-outlook').before(forecast);
 let board=starter(),tool='inspect',variant='',selected=-1,focus=0,undo=[],watch=false,showcase=false,light=.97;
 const valid=a=>Array.isArray(a)&&a.length===W*H&&a.every(o=>!o||(Object.hasOwn(data,o.t)&&Object.hasOwn(data[o.t],o.v)&&Number.isFinite(o.g)));
 const pendingSaves=new Map();
+// Remember the durable layout from which this tab is working. A failed
+// browser write retains its original baseline, including across mode switches.
+const layoutBaselines=new Map();
+const isLayoutKey=k=>k===storeKey||k===farmStoreKey;
+const diskSnapshot=k=>{try{return localStorage.getItem(k);}catch{return undefined;}};
+const layoutConflict=k=>{
+ if(!isLayoutKey(k)||!layoutBaselines.has(k))return false;
+ const snapshot=diskSnapshot(k);
+ return snapshot!==undefined&&snapshot!==layoutBaselines.get(k);
+};
 const saveWarning=document.createElement('p'), saveStatus=document.createElement('span'), retrySave=document.createElement('button');
 saveWarning.hidden=true;saveStatus.setAttribute('role','status');
-retrySave.type='button';retrySave.textContent='Retry saving';
+retrySave.type='button';retrySave.setAttribute('data-save-retry','');retrySave.textContent='Retry saving';
 saveWarning.append(saveStatus,retrySave);
 S.before(saveWarning);
 function showSaveStatus(){
  const dirty=pendingSaves.size>0;
  if(!dirty&&document.activeElement===retrySave)(S.querySelector('[tabindex="0"]')||$('watch')).focus();
  saveWarning.hidden=!dirty;
- const message=dirty?'Changes are saved only in this tab for now. Closing or reloading can lose them. ':'';
+ const conflict=[...pendingSaves.keys()].some(layoutConflict);
+ const message=conflict?'Another tab saved a newer greenhouse. Retry will not overwrite it; your changes are only in this tab. Reload to see the newer greenhouse (your unsaved changes will be lost). ':dirty?'Changes are saved only in this tab for now. Closing or reloading can lose them. ':'';
  if(saveStatus.textContent!==message)saveStatus.textContent=message;
 }
 const read=k=>{if(pendingSaves.has(k))return pendingSaves.get(k);try{return JSON.parse(localStorage.getItem(k));}catch{return null;}};
 const write=(k,v,keepPending=true)=>{
- try{localStorage.setItem(k,JSON.stringify(v));pendingSaves.delete(k);}
+ if(layoutConflict(k)){
+  if(keepPending)pendingSaves.set(k,v);
+  showSaveStatus();return false;
+ }
+ try{
+  const encoded=JSON.stringify(v);
+  localStorage.setItem(k,encoded);
+  if(isLayoutKey(k))layoutBaselines.set(k,encoded);
+  pendingSaves.delete(k);
+ }
  catch{if(keepPending)pendingSaves.set(k,v);showSaveStatus();return false;}
  showSaveStatus();
  return true;
 };
 retrySave.onclick=()=>{for(const [k,v] of Array.from(pendingSaves))write(k,v);};
-const settingsKey='sunwell-workshop-1', savedSettings=read(settingsKey);
+const savedSettings=read(settingsKey);
 let paused=savedSettings?.paused===true;
 const clockSteps=[1,6,12,24];
 let advanceHours=clockSteps.includes(savedSettings?.advanceHours)?savedSettings.advanceHours:6;
@@ -149,6 +169,12 @@ let farm=sim.fresh();
 const undoHistory=new Map();
 const modeSnapshot=()=>JSON.stringify(read(mode==='creative'?storeKey:settingsKey+'-farm'));
 function loadMode(){
+ const k=mode==='creative'?storeKey:farmStoreKey;
+ if(!pendingSaves.has(k)||!layoutBaselines.has(k)){
+  const snapshot=diskSnapshot(k);
+  if(snapshot!==undefined)layoutBaselines.set(k,snapshot);
+  else layoutBaselines.delete(k);
+ }
  if(mode==='creative'){const a=read(storeKey);board=valid(a)?a:starter();}
  else {
   const previous=read(settingsKey+'-farm');
