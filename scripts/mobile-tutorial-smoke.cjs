@@ -418,6 +418,27 @@ async function main() {
     await click('#steward');
     assert.equal(await evaluate(`document.getElementById('creative-next').hidden`),true);
     console.log('Sunwell actual Chrome Creative workbench forecast, partial progress, blocked no-op and Undo passed.');
+    // Exercise the real music toggle using simulated media promises, without
+    // playback: a slow first source must not leave the control silently enabled.
+    await evaluate(`(()=>{
+      window.sunwellMediaAttempts=[];
+      HTMLMediaElement.prototype.play=function(){
+        window.sunwellMediaAttempts.push(this.getAttribute('src'));
+        if(window.sunwellMediaAttempts.length===1)return new Promise((resolve,reject)=>{window.rejectFirstMedia=reject;});
+        return Promise.resolve();
+      };
+    })()`);
+    await click('#music');
+    const firstTrack=await evaluate(`window.sunwellMediaAttempts[0]`);
+    assert.match(firstTrack,/audio\/(mountain|coast)-01.mp3/);
+    await until(async()=>evaluate(`window.sunwellMediaAttempts.length===2`),'music startup recovery',9000);
+    assert.equal(await evaluate(`window.sunwellMediaAttempts[1]`),firstTrack.replace('-01.mp3','-02.mp3'));
+    await evaluate(`window.rejectFirstMedia(new DOMException('Previous source abandoned','AbortError'))`);
+    assert.equal(await evaluate(`document.getElementById('music').getAttribute('aria-pressed')`),'true');
+    await click('#music');
+    assert.equal(await evaluate(`document.getElementById('music').getAttribute('aria-pressed')`),'false');
+    console.log('Sunwell actual Chrome music toggle startup recovery passed (simulated playback).');
+
 
 
 
