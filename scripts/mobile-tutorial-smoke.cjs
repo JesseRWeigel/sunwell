@@ -354,6 +354,20 @@ async function main() {
     assert.equal(await evaluate(`JSON.parse(localStorage.getItem('sunwell-workshop-1-farm')).board[10].t`),'pipe');
     await click('#palette [data-tool="inspect"]');
     console.log('Sunwell actual Chrome exact fractional maturity, disconnected harvest guidance, harvest and Undo passed.');
+
+    // Moving a mature crop keeps its progress but can change circulation.
+    await click('#scene [data-tile="17"]');
+    await click('#move-part');
+    await click('#scene [data-tile="19"]');
+    assert.match(await evaluate(`document.getElementById('farm-notice').textContent`),/1 bed lost its filtered return path/);
+    assert.equal(await evaluate(`JSON.parse(localStorage.getItem('sunwell-workshop-1-farm')).board[19].g`),1);
+    await click('#move-part');
+    await click('#scene [data-tile="17"]');
+    assert.match(await evaluate(`document.getElementById('farm-notice').textContent`),/1 bed regained its filtered return path/);
+    await click('#undo'); await click('#undo');
+    assert.equal(await evaluate(`JSON.parse(localStorage.getItem('sunwell-workshop-1-farm')).board[17].g`),1);
+    console.log('Sunwell actual Chrome relocation reports lost and regained crop connectivity.');
+
     // On the narrow viewport, individual crop controls are below the
     // board. After an action the focused tile must be visibly in frame.
     await resize(390,844);

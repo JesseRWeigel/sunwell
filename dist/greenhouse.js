@@ -913,8 +913,22 @@ function pick(i,keyboard){if(watch||$('replacement-dialog')?.open)return;if(wind
   const next=movePart(board,selected,i);
   if(!next){notice('Choose an unoccupied tile for the move, or cancel.');return;}
   const label=data[board[selected].t][board[selected].v][0];
+  let connectionNotice='';
+  if(['tank','pipe','filter','bed'].includes(board[selected].t)){
+   const before=loops(board).wet,after=loops(next).wet;
+   let lost=0,restored=0;
+   // Compare crop identities, not tile addresses: a relocated bed retains
+   // its growth and may either lose or regain its own filtered connection.
+   for(const [pos,part] of board.entries())if(part?.t==='bed'){
+    const destination=pos===selected?i:pos;
+    if(before.has(pos)&&!after.has(destination))lost++;
+    if(!before.has(pos)&&after.has(destination))restored++;
+   }
+   if(lost)connectionNotice+=' '+lost+' bed'+(lost===1?' lost its':'s lost their')+' filtered return path. Undo the move or reconnect the loop to resume growth.';
+   if(restored)connectionNotice+=' '+restored+' bed'+(restored===1?' regained its':'s regained their')+' filtered return path.';
+  }
   selected=i;focus=i;tool='inspect';variant='';
-  commit(next,'Moved '+label+'. Progress and settings preserved.');
+  commit(next,'Moved '+label+'. Progress and settings preserved.'+connectionNotice);
  }else{
   const o=board[i],select=()=>{selected=i;focus=i;};
   if(tool==='inspect'){select();refresh();notice(o?'Inspecting '+data[o.t][o.v][0]+'.':'This space is ready to build.');}

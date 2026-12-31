@@ -89,3 +89,22 @@ test('the inspector move control starts and cancels placement without mutating p
  context.watch=false;guided=true;move.onclick();assert.equal(context.tool,'inspect');
  guided=false;context.selected=0;move.onclick();assert.equal(context.tool,'inspect');
 });
+
+test('a move reports lost and restored filtered connections including a relocated crop itself',()=>{
+ const board=Array(40).fill(null);
+ for(const [i,t,v] of [[9,'tank','goldfish'],[10,'pipe','copper'],[17,'bed','lettuce'],[18,'filter','clay']])board[i]=item(t,v);
+ board[17].g=.7;
+ const messages=[];
+ const c=vm.createContext({board,farm:s.fresh(),tool:'move',variant:'',selected:17,focus:17,undo:[],mode:'steward',watch:false,
+   habitats:{steward:'mountain'},sim:s,loops,movePart,data:{bed:{lettuce:['Lettuce']}},
+   $:()=>({}),window:{},S:{querySelector:()=>null},document:{activeElement:{},body:{classList:{contains:()=>false}}},
+   setPreview(){},refresh(){},save(){},notice(msg){messages.push(msg)}
+ });
+ vm.runInContext(commit+pick+'\npick(19,false)',c);
+ assert.equal(c.board[19].g,.7);
+ assert.match(messages.at(-1),/1 bed lost its filtered return path/);
+ vm.runInContext("tool='move';pick(17,false)",c);
+ assert.equal(c.board[17].g,.7);
+ assert.match(messages.at(-1),/1 bed regained its filtered return path/);
+ assert.equal(c.undo.length,2);
+});
