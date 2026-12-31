@@ -8,7 +8,7 @@ function createSoundtrack({media,button,habitat='mountain',report=()=>{},fadeSec
  const legacy=media[0].canPlayType('audio/ogg; codecs="vorbis"')?'after-the-rain.ogg':'after-the-rain.mp3';
  const catalogs={...playlists,fallback:[legacy]};
  const decks=media.map(el=>({el,track:null}));
- let target=Object.hasOwn(playlists,habitat)?habitat:'fallback', active=decks[0], fade=null, opening=null, enabled=false, primed=false, generation=0, timer=null;
+ let target=Object.hasOwn(playlists,habitat)?habitat:'fallback', active=decks[0], fade=null, opening=null, startupDeadline=null, enabled=false, primed=false, generation=0, timer=null;
  const failed=new Set();
  // Some versions of iOS ignore script-controlled media volume. Keep a single
  // opted-in deck on those browsers rather than playing two tracks at full level.
@@ -50,7 +50,7 @@ function createSoundtrack({media,button,habitat='mountain',report=()=>{},fadeSec
   if(next&&next.src!==active.track.src)load(other(),next);
  }
  function stop(){
-  enabled=false; ++generation; primed=false; fade=null; opening=null;
+  enabled=false; ++generation; primed=false; fade=null; opening=null; startupDeadline=null;
   clearInterval(timer);timer=null;
   for(const deck of decks){deck.el.pause();level(deck,0);}
   setStatus();
@@ -96,7 +96,19 @@ function createSoundtrack({media,button,habitat='mountain',report=()=>{},fadeSec
   });
  }
  function tick(){
-  if(!enabled||!primed)return;
+  if(!enabled)return;
+  // A stalled initial play() otherwise leaves the opted-in music button
+  // active forever without a track. Invalidate late settlements before
+  // advancing to another source, just as for an abandoned crossfade.
+  if(!primed){
+   if(startupDeadline===null||Date.now()<startupDeadline)return;
+   ++generation;startupDeadline=null;
+   failed.add(active.track.src);
+   active.el.pause();level(active,0);
+   const replacement=pick(active.track);
+   if(replacement)playActive(replacement);else unavailable();
+   return;
+  }
   if(fade){
    if(fade.start===null){
     if(Date.now()<fade.deadline)return;
@@ -153,14 +165,14 @@ function createSoundtrack({media,button,habitat='mountain',report=()=>{},fadeSec
  }
  function prepareIfIdle(){if(primed&&!fade)prepare();}
  function playActive(track){
-  primed=false;opening=null;
+  primed=false;opening=null;startupDeadline=Date.now()+6000;
   const id=generation;
   load(active,track);
   if(active.el.ended)restart(active);
   level(active,0);
   Promise.resolve(active.el.play()).then(()=>{
    if(id!==generation)return;
-   primed=true;opening=canFade?active.el.currentTime:null;
+   primed=true;startupDeadline=null;opening=canFade?active.el.currentTime:null;
    prepare();tick();
   },error=>{
    if(id!==generation)return;
