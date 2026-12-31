@@ -51,3 +51,26 @@ test('actual batch controls commit and save once, focus Advance, and Undo restor
  $('harvest-all').onclick();assert.equal(saves.length,1);
  $('undo').onclick();assert.equal(saves.length,2);assert.equal(c.board,board);assert.equal(c.farm,farm);
 });
+
+test('individual harvest and seed collection return to a visible board entry after the inspector redraw',()=>{
+ const fn=src.slice(src.indexOf('function detail(){'),src.indexOf('function refresh(){'));
+ const board=Array(40).fill(null);board[17]=g.item('bed','lettuce',1);
+ for(const action of ['Harvest','Collect seeds']){
+  const buttons=[],tile={setAttribute(){},focus(){throw Error('focus without restoring the visible region');}};
+  const box={querySelectorAll:()=>[],append(node){if(node?.onclick)buttons.push(node)}};
+  const nodes={observe:box,infoTitle:{},info:{}};
+  let visibleCalls=0;
+  const context={board:board.slice(),farm:sim.fresh(),mode:'creative',selected:17,focus:0,
+   habitats:{creative:'mountain'},sim,watery:()=>false,renderInspectShortcut(){},cropStatus:g.cropStatus,
+   data:{bed:{lettuce:['Lettuce','']}},listStats:()=>({}),$:id=>nodes[id],
+   document:{activeElement:null,createElement:()=>({})},
+   S:{querySelector:selector=>selector==='[data-tile="17"]'?tile:null},
+   commit(next){context.board=next},focusPlacementBoard(){visibleCalls++;}};
+  vm.runInNewContext(fn+'\ndetail()',context);
+  const control=buttons.find(b=>b.textContent===action);assert.ok(control);
+  context.document.activeElement=control;control.onclick();
+  assert.equal(context.board[17].g,0);
+  assert.equal(context.focus,17);
+  assert.equal(visibleCalls,1);
+ }
+});

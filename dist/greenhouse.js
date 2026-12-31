@@ -890,7 +890,7 @@ function detail(){renderInspectShortcut();const o=board[selected];const box=$('o
      const tile=restoreFocus&&S.querySelector('[data-tile="'+i+'"]');
      if(tile){
       S.querySelector('[tabindex="0"]')?.setAttribute('tabindex','-1');
-      focus=i;tile.setAttribute('tabindex','0');tile.focus({preventScroll:true});
+      focus=i;tile.setAttribute('tabindex','0');focusPlacementBoard();
      }
     };
     box.append(b);
