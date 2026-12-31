@@ -953,3 +953,29 @@ test('Stewardship first-loop guidance names the missing part before suggesting m
  assert.match(render(),/arrange.*square/i);
  assert.deepEqual(farm,unchanged);
 });
+
+test('first harvest guidance stays actionable even if the mature crop is disconnected or power is lost',()=>{
+ const fs=require('node:fs'),vm=require('node:vm');
+ const source=fs.readFileSync(require.resolve('../dist/greenhouse.js'),'utf8');
+ const fn=source.slice(source.indexOf('function fieldStatus(){'),source.indexOf('function setMode(next)'));
+ const board=make(),nodes=new Map();
+ const farm={...s.fresh(),achieved:{loop:true}};
+ const $=id=>{if(!nodes.has(id))nodes.set(id,{id,setAttribute(){},removeAttribute(){},classList:{toggle(){}}});return nodes.get(id)};
+ const render=(state=farm)=>vm.runInNewContext(fn+'\nfieldStatus()',{
+  $,mode:'steward',watch:false,board,farm:state,advanceHours:6,habitats:{steward:'mountain'},
+  sim:s,loops:g.loops,describeAdvance:g.describeAdvance,forecast:$('farm-next'),
+  document:{body:{classList:{contains:()=>false}},querySelector:()=>$('over')}
+ });
+ render();assert.doesNotMatch($('farm-goal').textContent,/Harvest all/);
+ board[17].g=1;
+ board[10]=null;render();
+ assert.match($('farm-hint').textContent,/square/i);
+ assert.match($('farm-goal').textContent,/Harvest all.*unlock.*Collect.*seeds.*does not/i);
+ assert.equal($('harvest-all').disabled,false);
+ assert.equal(s.tendMatureBeds(board,farm,'harvest').next.achieved.harvest,true);
+ board[10]=g.item('pipe','copper');board[13]=null;render();
+ assert.match($('farm-hint').textContent,/restart the pump/i);
+ assert.match($('farm-goal').textContent,/Harvest all/);
+ render(s.tendMatureBeds(board,farm,'harvest').next);
+ assert.doesNotMatch($('farm-goal').textContent,/Harvest all/);
+});

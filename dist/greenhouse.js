@@ -631,8 +631,12 @@ function fieldStatus(){
  const poweredNight=next==='night'&&elapsedNight>0?Math.min(elapsedNight,farm.nightHours):0;
  const nightProgress=next==='night'&&elapsedNight>0?' · '+poweredNight+' of '+elapsedNight+' elapsed night hours powered'+
    (poweredNight<elapsedNight?'. A full night must start at the next dusk.':'.'):'';
- $('farm-goal').textContent=(goals.filter(k=>farm.achieved[k]).length)+' / 3 milestones · '+(next?sim.milestones[next]:'All parts unlocked')+nightProgress;
  const matureCount=board.filter(o=>o?.t==='bed'&&o.g>=1).length;
+ // Harvesting is available independently of circulation. Keep the first
+ // harvest action visible alongside system warnings, even for a dry bed.
+ const harvestAction=!farm.achieved.harvest&&matureCount?
+  ' Ready now: use Harvest all or harvest one bed to unlock Tilapia and Tomato. Collect seeds instead to expand; collecting seeds does not unlock these parts.':'';
+ $('farm-goal').textContent=(goals.filter(k=>farm.achieved[k]).length)+' / 3 milestones · '+(next?sim.milestones[next]:'All parts unlocked')+nightProgress+harvestAction;
  $('farm-ready').textContent=matureCount+' mature bed'+(matureCount===1?'':'s')+' ready';
  for(const id of ['harvest-all','seeds-all'])$(id).disabled=!matureCount||watch||document.body.classList.contains('guided');
  $('farm-journal').textContent=sim.cropJournalSummary(farm.journal);

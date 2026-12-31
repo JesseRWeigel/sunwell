@@ -309,7 +309,19 @@ async function main() {
     assert.equal(await evaluate(`JSON.parse(localStorage.getItem('sunwell-workshop-1-farm')).farm.journal.lettuce.harvest`),1);
     await click('#undo');
     assert.equal(await evaluate(`JSON.parse(localStorage.getItem('sunwell-workshop-1-farm')).board[17].g`),1);
-    console.log('Sunwell actual Chrome exact fractional maturity, harvest and Undo passed.');
+    // A disconnected mature crop still unlocks the harvest milestone.
+    await click('#palette [data-tool="erase"]');
+    await click('#scene [data-tile="10"]');
+    assert.match(await readHint(),/square/i);
+    assert.match(await evaluate(`document.querySelector('#farm-goal').textContent`),/Harvest all.*unlock Tilapia and Tomato.*Collect.*seeds.*does not/i);
+    await click('#harvest-all');
+    assert.equal(await evaluate(`JSON.parse(localStorage.getItem('sunwell-workshop-1-farm')).farm.achieved.harvest`),true);
+    assert.doesNotMatch(await evaluate(`document.querySelector('#farm-goal').textContent`),/Harvest all/);
+    await click('#undo'); await click('#undo');
+    assert.equal(await evaluate(`JSON.parse(localStorage.getItem('sunwell-workshop-1-farm')).board[17].g`),1);
+    assert.equal(await evaluate(`JSON.parse(localStorage.getItem('sunwell-workshop-1-farm')).board[10].t`),'pipe');
+    await click('#palette [data-tool="inspect"]');
+    console.log('Sunwell actual Chrome exact fractional maturity, disconnected harvest guidance, harvest and Undo passed.');
     // Independent mode histories survive a switch, including the exact
     // farm clock and a Creative placement. Undo must not cross modes.
     await click('#creative');
