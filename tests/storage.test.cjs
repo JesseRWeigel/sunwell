@@ -49,13 +49,17 @@ test('mode switches retain isolated session Undo histories, but discard a stale 
  const disk=new Map(),localStorage={getItem:k=>disk.get(k)??null,setItem:(k,v)=>disk.set(k,v)};
  const g=require('../dist/greenhouse.js'),s=require('../dist/systems.js');
  const undoHandler=src.slice(src.indexOf("$('undo').onclick"),src.indexOf("$('grow').onclick"));
+ const clockHandler=src.slice(src.indexOf("$('clock-step').onchange"),src.indexOf("const viewToggle="));
+ const motionHandler=src.slice(src.indexOf("motion.onclick="),src.indexOf("renderMotion();\nconst soundtrack="));
  const api=new Function('document','localStorage','window','sim','loops','starter',`
   const W=8,H=5,data={tank:{goldfish:1},bed:{lettuce:1}};
   const setPreview=()=>{},toolUI=()=>{},refresh=()=>false,renderMotion=()=>{};
   ${section}
   ${switcher}
   ${undoHandler}
-  return {edit(tile,part){const next=board.slice();next[tile]=part;commit(next,'test edit');},setMode,undo:()=>$('undo').onclick(),snapshot:()=>({board,farm,undos:undo.length,habitat:habitats[mode],paused,advanceHours})};
+  ${clockHandler}
+  const motion=$('motion');${motionHandler}
+  return {toggleMotion:()=>motion.onclick(),setClock:hours=>{$('clock-step').value=hours;$('clock-step').onchange();},edit(tile,part){const next=board.slice();next[tile]=part;commit(next,'test edit');},setMode,undo:()=>$('undo').onclick(),snapshot:()=>({board,farm,undos:undo.length,habitat:habitats[mode],paused,advanceHours})};
  `)(doc,localStorage,{},s,g.loops,()=>Array(40).fill(null));
  const tank=g.item('tank','goldfish'),bed=g.item('bed','lettuce');
  api.edit(9,tank);api.setMode('steward');api.edit(17,bed);
@@ -94,4 +98,11 @@ test('mode switches retain isolated session Undo histories, but discard a stale 
  assert.equal(api.snapshot().paused,true);
  assert.equal(api.snapshot().advanceHours,24);
  assert.equal(api.snapshot().undos,0);
+ // Explicit controls change only their intended settings, even if another
+ // tab saved preferences while this workbench was open.
+ disk.set('sunwell-workshop-1',JSON.stringify({mode:'creative',habitats:{creative:'coast',steward:'mountain'},paused:true,advanceHours:12}));
+ api.toggleMotion();
+ assert.deepEqual(JSON.parse(disk.get('sunwell-workshop-1')),{mode:'creative',habitats:{creative:'coast',steward:'mountain'},paused:false,advanceHours:12});
+ api.setClock(6);
+ assert.deepEqual(JSON.parse(disk.get('sunwell-workshop-1')),{mode:'creative',habitats:{creative:'coast',steward:'mountain'},paused:false,advanceHours:6});
 });

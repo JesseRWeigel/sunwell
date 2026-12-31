@@ -444,6 +444,20 @@ async function main() {
     assert.equal(await evaluate(`document.getElementById('clock-step').value`),'24');
     await click('#creative');
     console.log('Sunwell actual Chrome mode switch retains newer habitat, scenery and clock settings.');
+    // A setting explicitly changed in this tab must not roll back unrelated
+    // preferences that another tab has already persisted.
+    await evaluate(`localStorage.setItem('sunwell-workshop-1',JSON.stringify({mode:'steward',habitats:{creative:'mountain',steward:'coast'},paused:true,advanceHours:12}))`);
+    await click('#motion');
+    assert.deepEqual(await evaluate(`JSON.parse(localStorage.getItem('sunwell-workshop-1'))`),
+      {mode:'steward',habitats:{creative:'mountain',steward:'coast'},paused:false,advanceHours:12});
+    await click('#steward');
+    await evaluate(`localStorage.setItem('sunwell-workshop-1',JSON.stringify({mode:'creative',habitats:{creative:'coast',steward:'coast'},paused:true,advanceHours:1}))`);
+    await evaluate(`(()=>{const el=document.getElementById('clock-step');el.value='6';el.dispatchEvent(new Event('change'));})()`);
+    assert.deepEqual(await evaluate(`JSON.parse(localStorage.getItem('sunwell-workshop-1'))`),
+      {mode:'creative',habitats:{creative:'coast',steward:'coast'},paused:true,advanceHours:6});
+    await click('#creative');
+    console.log('Sunwell actual Chrome explicit preferences preserve unrelated newer settings.');
+
     // Creative's ideal rate differs from its real growth. Inspect a cold-
     // water trout/clay loop with only a glass panel in the coast habitat.
     await evaluate(`(()=>{
