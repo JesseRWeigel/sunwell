@@ -142,3 +142,17 @@ test('power cards preview charging before a filtered return loop exists',()=>{
  assert.match(catalog('solar',board,{...farm,hour:17})[0].join(' '),/0 → 5 Wh left in storage/);
  assert.doesNotMatch(catalog('solar',board,farm,'creative')[0].join(' '),/If added/);
 });
+
+test('Inspect and Remove return focus to the board outside the guide without editing',()=>{
+ const palette=source.slice(source.indexOf('function palette(){'),source.indexOf('function toolUI(){'));
+ const buttons=[],calls=[];
+ const ctx={names:{inspect:'Inspect',erase:'Remove',tank:'Fish tank'},data:{tank:{goldfish:1}},tool:'tank',variant:'goldfish',
+  document:{body:{classList:{contains:()=>ctx.guided}},createElement:()=>({dataset:{},setAttribute(){}})},
+  $:()=>({append:b=>buttons.push(b)}),toolUI(){},drawPlacement(){},notice(){},
+  focusPlacementBoard(){calls.push('board')},openCatalog(t){calls.push(t)},guided:false};
+ vm.runInNewContext(palette+'\npalette();',ctx);
+ buttons[1].onclick();assert.equal(ctx.tool,'erase');assert.deepEqual(calls,['board']);
+ buttons[0].onclick();assert.equal(ctx.tool,'inspect');assert.deepEqual(calls,['board','board']);
+ buttons[2].onclick();assert.deepEqual(calls,['board','board','tank']);
+ ctx.guided=true;buttons[1].onclick();assert.deepEqual(calls,['board','board','tank']);
+});

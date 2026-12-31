@@ -153,6 +153,19 @@ async function main() {
     await touch('#lessonNext');
     await until(async()=> (await state()).hidden===true,'guide hidden');
     console.log('Sunwell actual Chrome mobile touch smoke passed: 390→1100→390, east crop, solar tap, guide completion.');
+    // The direct tools previously left focus and scroll at the mobile palette.
+    // Real touch input should return to a visible board tile in both cases.
+    await touch('#palette [data-tool="erase"]');
+    const toolEntry = () => evaluate(`(()=>{
+      const active=document.activeElement;
+      if(!active?.matches('.tile[data-tile][tabindex="0"]')) return false;
+      const rect=active.getBoundingClientRect();
+      return rect.top>=0 && rect.bottom<=innerHeight && rect.left>=0 && rect.right<=innerWidth;
+    })()`);
+    await until(toolEntry,'Remove returns to visible tile');
+    await touch('#palette [data-tool="inspect"]');
+    await until(toolEntry,'Inspect returns to visible tile');
+    console.log('Sunwell actual Chrome mobile direct tools restore visible board focus.');
     // Start a brand-new Stewardship farm through its real controls. Building
     // solar early must not tell the grower to add more power while the
     // return is missing a bed. The HUD should agree with the workbench.
