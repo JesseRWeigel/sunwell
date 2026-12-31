@@ -169,7 +169,18 @@ const save=()=>{
  write(mode==='creative'?storeKey:settingsKey+'-farm',payload);
  currentSnapshot=JSON.stringify(payload);
 };
-const saveSettings=()=>write(settingsKey,{mode,habitats,paused,advanceHours});
+// A tab may have an older view of the other settings. Persist only the
+// preference the player changed, retaining any valid newer saved values.
+const saveSettings=patch=>{
+ const latest=read(settingsKey),savedHabitats={...habitats};
+ for(const k of Object.keys(savedHabitats))if(Object.hasOwn(sim.habitats,latest?.habitats?.[k]))savedHabitats[k]=latest.habitats[k];
+ return write(settingsKey,{
+  mode:patch.mode??(['creative','steward'].includes(latest?.mode)?latest.mode:mode),
+  habitats:{...savedHabitats,...patch.habitats},
+  paused:patch.paused??(typeof latest?.paused==='boolean'?latest.paused:paused),
+  advanceHours:patch.advanceHours??(clockSteps.includes(latest?.advanceHours)?latest.advanceHours:advanceHours)
+ });
+};
 const notice=msg=>{$('notice').textContent=msg;$('farm-notice').textContent=mode==='steward'?msg:'';};
 const commit=(next,msg,nextFarm=farm,nextHabitat=habitats[mode])=>{
  const habitatChanged=nextHabitat!==habitats[mode];
@@ -181,7 +192,7 @@ const commit=(next,msg,nextFarm=farm,nextHabitat=habitats[mode])=>{
   nextFarm={...nextFarm,charge:b.charge,
    achieved:{...nextFarm.achieved,loop:!!nextFarm.achieved.loop||(b.pumpOn&&water.wet.size>0)}};
  }
- board=next;farm=nextFarm;save();if(habitatChanged)saveSettings();refresh();notice(msg);
+ board=next;farm=nextFarm;save();if(habitatChanged)saveSettings({habitats:{[mode]:habitats[mode]}});refresh();notice(msg);
 };
 const center=i=>[X+(i%W+.5)*C,Y+(Math.floor(i/W)+.5)*R];const rect=(x,y,w,h,r,fill,stroke='none')=>'<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="'+r+'" fill="'+fill+'" stroke="'+stroke+'"/>';
 const ellipse=(x,y,rx,ry,c,attr='')=>'<ellipse cx="'+x+'" cy="'+y+'" rx="'+rx+'" ry="'+ry+'" fill="'+c+'" '+attr+'/>';
@@ -664,7 +675,7 @@ function setMode(next){
  if(typeof latest?.paused==='boolean')paused=latest.paused;
  if(clockSteps.includes(latest?.advanceHours))advanceHours=latest.advanceHours;
  renderMotion();
- mode=next;saveSettings();loadMode();currentSnapshot=modeSnapshot();
+ mode=next;saveSettings({mode});loadMode();currentSnapshot=modeSnapshot();
  const history=undoHistory.get(mode);
  // Do not apply an old Undo stack to a layout changed in storage by another tab.
  undo=history?.snapshot===currentSnapshot&&history.habitat===habitats[mode]?history.undo:[];undoHistory.delete(mode);
@@ -1063,7 +1074,7 @@ $('undo').onclick=()=>{
  const previous=undo.pop(),habitatChanged=habitats[mode]!==previous.habitat;
  ({board,farm}=previous);
  habitats[mode]=previous.habitat;
- save();if(habitatChanged)saveSettings();
+ save();if(habitatChanged)saveSettings({habitats:{[mode]:habitats[mode]}});
  const relocked=refresh();notice(relocked?'Undid the last change. That part is locked again; choose another tool.':habitatChanged?'Returned to '+sim.habitats[habitats[mode]].name+'.':'Undid the last change.');
  // The final undo disables its button; resume at the visible board entry.
  if(returnToBoard)S.querySelector('.tile[tabindex="0"]')?.focus({preventScroll:true});
@@ -1080,7 +1091,7 @@ $('grow').onclick=()=>{
 $('clock-step').onchange=()=>{
  const hours=Number($('clock-step').value);
  if(mode!=='steward'||watch||!clockSteps.includes(hours)||hours===advanceHours){$('clock-step').value=String(advanceHours);return;}
- advanceHours=hours;saveSettings();refresh();
+ advanceHours=hours;saveSettings({advanceHours});refresh();
 };
 const viewToggle=$('showcase');
 function setShowcase(on){
@@ -1110,7 +1121,7 @@ function renderMotion(){
  motion.setAttribute('aria-label',paused?'Resume scenery':'Pause scenery');
  motion.title=motion.getAttribute('aria-label');
 }
-motion.onclick=()=>{paused=!paused;renderMotion();saveSettings();};
+motion.onclick=()=>{paused=!paused;renderMotion();saveSettings({paused});};
 renderMotion();
 const soundtrack=window.sunwellSoundtrack.createSoundtrack({
  media:[$('score'),$('score-next')], button:$('music'), habitat:habitats[mode],
