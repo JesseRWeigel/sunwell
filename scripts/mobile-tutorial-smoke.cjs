@@ -349,6 +349,21 @@ async function main() {
     await click('#undo');
     assert.match(await readInspector(),/Next Let it grow: 0% grown → 6% grown/);
     console.log('Sunwell actual Chrome Creative click forecast, growth and Undo passed.');
+    await click('#habitat');
+    const creativeCards=await evaluate(`Array.from(document.querySelectorAll('#field-cards .part-card'),card=>card.textContent)`);
+    assert.doesNotMatch(creativeCards[0],/Rated solar/);
+    assert.match(creativeCards[0],/Compared with current habitat: 1 bed grows faster · 0 slower/);
+    assert.match(creativeCards[1],/Current habitat/);
+    await click('#field-cards .part-card:nth-child(1) button');
+    assert.match(await readInspector(),/Next Let it grow: 0% grown → 7% grown/);
+    await click('#grow');
+    assert.ok(Math.abs(await evaluate(`JSON.parse(localStorage.getItem('sunwell-sandbox-1'))[17].g`)-.069)<1e-10);
+    await click('#undo');
+    await click('#undo');
+    assert.match(await readInspector(),/Next Let it grow: 0% grown → 6% grown/);
+    assert.equal(await evaluate(`JSON.parse(localStorage.getItem('sunwell-workshop-1')).habitats.creative`),'coast');
+    console.log('Sunwell actual Chrome Creative habitat preview, move, growth and Undo passed.');
+
 
 
 

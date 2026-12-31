@@ -57,7 +57,7 @@ test('Stewardship power cards forecast actual connected-loop circulation before 
 function habitatCards(board,farm,mode='steward',habitat='mountain'){
  const fake=()=>({children:[],append(...nodes){this.children.push(...nodes);},replaceChildren(){this.children=[];}});
  const nodes={'field-title':fake(),'field-cards':fake(),'habitat':fake()},field={open:false,showModal(){this.open=true;}};
- const context={sim,board,farm,mode,habitats:{[mode]:habitat},loops:g.loops,advanceHours:6,describeAdvance:g.describeAdvance,field,
+ const context={sim,board,farm,mode,habitats:{[mode]:habitat},loops:g.loops,mature:g.mature,energy:g.energy,advanceHours:6,describeAdvance:g.describeAdvance,field,
   $:id=>nodes[id],document:{createElement:fake},listStats:lines=>Array.from(lines)};
  const start=source.indexOf("$('habitat').onclick=");
  vm.runInNewContext(source.slice(start,source.indexOf('function renderInspectShortcut(){'))+"\n$('habitat').onclick();",context);
@@ -78,7 +78,9 @@ test('habitat chooser previews the current farm before the player moves it',()=>
   assert.match(card[2].join(' '),new RegExp('Tonight: '+outlook.powered+' of '+outlook.hours+' hours of circulation'));
  }
  assert.deepEqual({board,farm},before);
- assert.equal(habitatCards(board,farm,'creative')[0].length,3);
+ const creative=habitatCards(board,farm,'creative')[0];
+ assert.match(creative[2].join(' '),/Next Let it grow: 1 bed grows/);
+ assert.doesNotMatch(creative[2].join(' '),/Daytime solar|hours of circulation/);
  const empty=habitatCards(Array(40).fill(null),farm)[0][2].join(' ');
  assert.match(empty,/Daytime solar: 0 W/);
  assert.doesNotMatch(empty,/hours of circulation|water temperature/);
@@ -94,7 +96,7 @@ test('habitat changes participate in Undo without reverting the preceding build'
   for(const [i,t,v] of [[9,'tank','goldfish'],[10,'pipe','copper'],[17,'bed','lettuce'],[18,'filter','clay'],[4,'tank','goldfish'],[6,'tank','goldfish']])board[i]=g.item(t,v);
   const next=board.slice();next[13]=g.item('solar','glass');
   const farm=sim.fresh(), saved=[],other=mode==='creative'?'steward':'creative';
-  const c=vm.createContext({sim,board,next,farm,mode,tool:'inspect',habitats:{[mode]:'mountain',[other]:'coast'},loops:g.loops,advanceHours:6,describeAdvance:g.describeAdvance,field,undo:[],
+  const c=vm.createContext({sim,board,next,farm,mode,tool:'inspect',habitats:{[mode]:'mountain',[other]:'coast'},loops:g.loops,mature:g.mature,energy:g.energy,advanceHours:6,describeAdvance:g.describeAdvance,field,undo:[],
    $:id=>nodes[id],document:{createElement:fake,activeElement:null},listStats:lines=>Array.from(lines),
    save(){saved.push({board:c.board,habitats:{...c.habitats}})},saveSettings(){saved.push({habitats:{...c.habitats}})},
    refresh(){nodes.undo.disabled=c.undo.length===0;return false;},notice(){}});

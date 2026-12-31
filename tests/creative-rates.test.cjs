@@ -51,3 +51,31 @@ test('Creative crop inspector forecasts actual growth under current layout and h
  board[17].g=1;
  assert.doesNotMatch(inspect('coast'),/Next Let it grow:/);
 });
+
+test('Creative habitat cards compare next-click growth, not an inactive hourly solar budget',()=>{
+ const vm=require('node:vm');
+ const handler=source.slice(source.indexOf("$('habitat').onclick="),source.indexOf('function renderInspectShortcut'));
+ const board=Array(40).fill(null);
+ for(const [i,t,v,growth] of [[9,'tank','trout'],[10,'pipe','copper'],[17,'bed','basil',.9],[18,'filter','moving'],[13,'solar','glass']])board[i]=g.item(t,v,growth);
+ const render=()=>{
+  const node=()=>({children:[],textContent:'',append(...children){this.children.push(...children)},replaceChildren(){this.children=[]}});
+  const nodes={'habitat':node(),'field-title':node(),'field-cards':node()};
+  vm.runInNewContext(handler+"\n$('habitat').onclick()",{$:id=>nodes[id],document:{createElement:node},mode:'creative',board,farm:sim.fresh(),habitats:{creative:'coast'},sim,loops:g.loops,mature:g.mature,energy:g.energy,listStats:lines=>({lines}),field:{showModal(){}}});
+  return nodes['field-cards'].children.map(card=>[card.children[1].textContent,...(card.children.find(x=>x.lines)?.lines||[])].join(' '));
+ };
+ const original=structuredClone(board);
+ const [mountain,coast]=render();
+ assert.doesNotMatch(mountain,/Rated solar/);
+ assert.match(mountain,/Next Let it grow: 1 bed grows · 1 becomes mature/);
+ assert.match(mountain,/1 bed grows faster.*0.*slower/);
+ assert.match(coast,/Next Let it grow: 1 bed grows · 0 become mature/);
+ assert.match(coast,/Current habitat/);
+ assert.deepEqual(board,original);
+ board[17].g=.915; // both cap at maturity
+ assert.match(render()[0],/1 becomes mature/);
+ assert.match(render()[1],/1 becomes mature/);
+ board[13]=null;
+ assert.match(render()[0],/no crops grow.*solar/);
+ board[13]=g.item('solar','glass');board[10]=null;
+ assert.match(render()[0],/no crops grow.*filtered return/);
+});
