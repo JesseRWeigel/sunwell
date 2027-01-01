@@ -509,6 +509,16 @@ async function main() {
     assert.equal(await evaluate(`JSON.parse(localStorage.getItem('sunwell-sandbox-1'))[39].g`),.2);
     assert.match(await evaluate(`document.getElementById('notice').textContent`),/1 bed grows.*1 becomes mature.*1 immature bed needs a filtered return loop/);
     assert.match(await workbench(),/No crops grow.*1 immature bed needs a filtered return loop/);
+    assert.equal(await evaluate(`document.getElementById('creative-harvest-all').hidden`),false);
+    const stewardBeforeHarvest=await evaluate(`localStorage.getItem('sunwell-workshop-1-farm')`);
+    await click('#creative-harvest-all');
+    assert.equal(await evaluate(`JSON.parse(localStorage.getItem('sunwell-sandbox-1'))[17].g`),.45);
+    assert.equal(await evaluate(`JSON.parse(localStorage.getItem('sunwell-sandbox-1'))[39].g`),.2);
+    assert.equal(await evaluate(`localStorage.getItem('sunwell-workshop-1-farm')`),stewardBeforeHarvest);
+    assert.equal(await evaluate(`document.getElementById('creative-harvest-all').hidden`),true);
+    await click('#undo');
+    assert.equal(await evaluate(`JSON.parse(localStorage.getItem('sunwell-sandbox-1'))[17].g`),1);
+    assert.equal(await evaluate(`document.getElementById('creative-harvest-all').hidden`),false);
     await click('#grow'); // no-op shouldn't create an undo step
     await click('#undo');
     assert.equal(await evaluate(`JSON.parse(localStorage.getItem('sunwell-sandbox-1'))[17].g`),.97);
@@ -516,6 +526,7 @@ async function main() {
     assert.match(await workbench(),/1 bed grows.*1 becomes mature/);
     await click('#steward');
     assert.equal(await evaluate(`document.getElementById('creative-next').hidden`),true);
+    assert.equal(await evaluate(`document.getElementById('creative-harvest-all').hidden`),true);
     console.log('Sunwell actual Chrome Creative workbench forecast, partial progress, blocked no-op and Undo passed.');
     // Simulate another tab's explicit write after this tab completes a real
     // growth action. Undo and Retry saving must preserve the newer layout.

@@ -647,6 +647,11 @@ function fieldStatus(){
  document.querySelector('.game-title .over').textContent=sim.habitats[habitats[mode]].name.toUpperCase();
  const creativeNext=$('creative-next');
  creativeNext.hidden=isSteward||watch||document.body.classList.contains('guided');
+ const creativeHarvest=$('creative-harvest-all');
+ const creativeReady=board.filter(o=>o?.t==='bed'&&o.g>=1).length;
+ creativeHarvest.hidden=creativeNext.hidden||!creativeReady;
+ creativeHarvest.disabled=creativeHarvest.hidden;
+ creativeHarvest.textContent='Harvest all '+creativeReady+' mature bed'+(creativeReady===1?'':'s');
  if(!isSteward){
   if(!creativeNext.hidden){
    creativeNext.textContent='Next Let it grow: '+previewCreativeGrowth(board,habitats.creative).outcome;
@@ -1206,17 +1211,18 @@ function setShowcase(on){
 }
 viewToggle.onclick=()=>setShowcase(!showcase);
 $('watch').onclick=()=>{if(tool==='move'){tool='inspect';variant='';}watch=!watch;document.body.classList.toggle('watching',watch);setPreview(null);viewToggle.hidden=!watch;window.sunwellTerraceView?.setWatching(watch);if(!watch&&showcase)setShowcase(false);refresh();$('watch').setAttribute('aria-pressed',String(watch));$('watch').setAttribute('aria-label',watch?'Back to building':'Watch greenhouse');$('watch').title=$('watch').getAttribute('aria-label');};
-function tendAll(action,button){
- if(mode!=='steward'||watch||document.body.classList.contains('guided'))return;
+function tendAll(action,button,expectedMode='steward'){
+ if(mode!==expectedMode||watch||document.body.classList.contains('guided'))return;
  const result=sim.tendMatureBeds(board,farm,action);
  if(!result.count)return;
  const restoreFocus=document.activeElement===button;
  const beds=result.count+' mature bed'+(result.count===1?'':'s');
- commit(result.layout,action==='harvest'?'Harvested '+beds+'.':'Collected seeds from '+beds+'; '+result.count+' spare packet'+(result.count===1?'':'s')+' banked.',result.next);
+ commit(result.layout,action==='harvest'?'Harvested '+beds+'.':'Collected seeds from '+beds+'; '+result.count+' spare packet'+(result.count===1?'':'s')+' banked.',mode==='steward'?result.next:farm);
  if(restoreFocus)$('grow').focus({preventScroll:true});
 }
 $('harvest-all').onclick=()=>tendAll('harvest',$('harvest-all'));
 $('seeds-all').onclick=()=>tendAll('seeds',$('seeds-all'));
+$('creative-harvest-all').onclick=()=>tendAll('harvest',$('creative-harvest-all'),'creative');
 const motion=$('motion');
 function renderMotion(){
  document.body.classList.toggle('paused',paused);

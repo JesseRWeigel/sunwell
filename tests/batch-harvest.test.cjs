@@ -74,3 +74,30 @@ test('individual harvest and seed collection return to a visible board entry aft
   assert.equal(visibleCalls,1);
  }
 });
+
+test('Creative batch harvest resets mature crops and regrows basil, without touching Stewardship or time',()=>{
+ const {board,farm}=farmFixture();
+ const nodes=new Map(),messages=[],saves=[];let guided=false;
+ const $=id=>{if(!nodes.has(id))nodes.set(id,{focus(){}});return nodes.get(id)};
+ const c=vm.createContext({board,farm,tool:'inspect',undo:[],mode:'creative',watch:false,habitats:{creative:'mountain'},sim,loops:g.loops,$,
+ document:{activeElement:$('creative-harvest-all'),body:{classList:{contains:()=>guided}}},S:{querySelector:()=>null},
+ refresh(){},save(){saves.push(structuredClone(c.board))},notice(msg){messages.push(msg)}});
+ const commit=src.slice(src.indexOf('const commit='),src.indexOf('const center='));
+ const undo=src.slice(src.indexOf("$('undo').onclick"),src.indexOf("$('grow').onclick"));
+ const batch=src.slice(src.indexOf('function tendAll('),src.indexOf("const motion="));
+ vm.runInContext(commit+undo+batch,c);
+ assert.equal(typeof $('creative-harvest-all').onclick,'function');
+ c.watch=true;$('creative-harvest-all').onclick();c.watch=false;
+ guided=true;$('creative-harvest-all').onclick();guided=false;
+ assert.equal(saves.length,0);
+ $('creative-harvest-all').onclick();
+ assert.equal(c.board[17].g,0);
+ assert.equal(c.board[24].g,.45);
+ assert.equal(c.board[25].g,.6);
+ assert.equal(c.board[26].g,0);
+ assert.equal(c.farm,farm);
+ assert.equal(saves.length,1);assert.equal(c.undo.length,1);
+ assert.match(messages.at(-1),/Harvested 3 mature beds/);
+ $('creative-harvest-all').onclick();assert.equal(saves.length,1);
+ $('undo').onclick();assert.equal(c.board,board);assert.equal(c.farm,farm);
+});
