@@ -178,6 +178,13 @@ async function main() {
     await click('#palette [data-tool="inspect"]');
     await click('#scene [data-tile="17"]');
     assert.match(await evaluate(`document.querySelector('#observe .inspect-stats').textContent`),/30% of full maturity per Let it grow click/);
+    // Desktop inspector must never cover selectable tiles.
+    const blockedTiles=await evaluate(`Array.from(document.querySelectorAll('#scene .tile')).filter(el=>{
+      const r=el.getBoundingClientRect();
+      const at=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);
+      return document.querySelector('#observe').contains(at);
+    }).map(el=>+el.dataset.tile)`);
+    assert.deepEqual(blockedTiles,[], 'Inspector covers tile centers');
     await click('#palette [data-tool="battery"]');
     assert.match(await evaluate(`document.querySelector('#field-cards').textContent`),/Decorative storage in Creative/);
     await click('#field-dialog form button');
