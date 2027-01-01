@@ -1043,7 +1043,22 @@ function pick(i,keyboard){if(watch||$('replacement-dialog')?.open)return;if(wind
    else{
     const next=board.slice();next[i]=tool==='erase'?null:item(tool,variant);
     const source=seeds?.source==='bank'?' from a banked seed packet':seeds?.source==='nursery'?' from the nursery':'';
-    const msg=tool==='erase'?'Piece removed.':'Placed '+data[tool][variant][0]+source+'.';
+    let msg=tool==='erase'?'Removed '+data[o.t][o.v][0]+'.':'Placed '+data[tool][variant][0]+source+'.';
+    if(tool==='erase'){
+     // Explicit removal stays immediate. Explain irreversible-looking losses
+     // promptly so players can recover them with the same Undo transaction.
+     if(o.t==='bed'&&o.g>=1)msg+=' Mature crop removed without harvesting or collecting seeds.';
+     const habitat=habitats[mode],before=loops(board,habitat),after=loops(next,habitat);
+     const lost=next.filter((part,pos)=>part?.t==='bed'&&before.wet.has(pos)&&!after.wet.has(pos)).length;
+     if(lost)msg+=' '+lost+' bed'+(lost===1?' lost its':'s lost their')+' filtered return path.';
+     if(mode==='steward'&&o.t==='battery'){
+      const prior=sim.budget(board,before,farm,habitat).charge,remaining=sim.budget(next,after,farm,habitat).charge;
+      if(remaining<prior)msg+=' Stored energy: '+Math.round(prior)+' → '+Math.round(remaining)+' Wh.';
+     }
+     if(mode==='creative'&&energy(board)>0&&!energy(next)&&after.wet.size)
+      msg+=' Water circulation stopped; add solar to resume.';
+     msg+=' Undo restores the previous layout and progress.';
+    }
     if(o&&tool!=='erase'){
      requestReplacement(i,o,next,nextFarm,seeds,msg,keyboard,hadTileFocus);
      return;

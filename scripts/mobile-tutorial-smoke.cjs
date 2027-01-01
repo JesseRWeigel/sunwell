@@ -228,6 +228,7 @@ async function main() {
     assert.match(inspection,/3 → 6 hours of circulation · 0 → 0 Wh/);
     await click('#palette [data-tool="erase"]');
     await click('#scene [data-tile="9"]');
+    assert.match(await evaluate(`document.getElementById('farm-notice').textContent`),/1 bed lost its filtered return path.*Undo/);
     const prediction=await evaluate(`document.getElementById('farm-next').textContent`);
     assert.match(prediction,/1 bed grows · 0 Wh left/);
     await click('#grow');
@@ -624,6 +625,7 @@ async function main() {
     assert.deepEqual(await savedCreative(),creativeFixture);
     await click('#palette [data-tool="erase"]');
     await click('#scene [data-tile="13"]');
+    assert.match(await evaluate(`document.getElementById('notice').textContent`),/circulation stopped.*Undo/);
     assert.match(await evaluate(`document.querySelector('#creative-next').textContent`),/No crops grow.*Add solar/);
     await click('#undo');
     assert.deepEqual(await savedCreative(),creativeFixture);

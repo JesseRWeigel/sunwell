@@ -203,3 +203,20 @@ test('Creative replacement warns when surviving beds lose plumbing or growth pow
  assert.doesNotMatch(detail(),/loses its filtered return path/);
  assert.match(detail(),/Next Let it grow: 1 bed grows before · 1 bed grows after/);
 });
+
+test('explicit Remove stays immediate but reports lost crop, stored energy and connection consequences',()=>{
+ const steward=fixture();
+ steward.api.arm('erase');steward.api.click(17);
+ assert.notEqual(steward.modal.open,true);
+ assert.match(steward.nodes.get('notice').textContent,/mature crop.*without harvesting/i);
+ steward.api.undo();steward.api.click(14);
+ assert.match(steward.nodes.get('farm-notice').textContent,/120 → 0 Wh.*Undo/);
+ const connected=fixture({connected:true});
+ connected.api.arm('erase');connected.api.click(10);
+ assert.match(connected.nodes.get('notice').textContent,/1 bed lost its filtered return path.*Undo/);
+ const creative=fixture({mode:'creative',connected:true});
+ creative.api.arm('erase');creative.api.click(13);
+ assert.match(creative.nodes.get('notice').textContent,/circulation stopped.*Undo/);
+ creative.api.undo();
+ assert.equal(creative.api.snapshot().board[13].t,'solar');
+});
