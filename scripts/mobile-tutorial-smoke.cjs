@@ -367,6 +367,15 @@ async function main() {
     assert.match(await evaluate(`document.getElementById('farm-notice').textContent`),/1 bed regained its filtered return path/);
     await click('#undo'); await click('#undo');
     assert.equal(await evaluate(`JSON.parse(localStorage.getItem('sunwell-workshop-1-farm')).board[17].g`),1);
+    await click('#scene [data-tile="17"]');
+    const beforeSwap=await evaluate(`localStorage.getItem('sunwell-workshop-1-farm')`);
+    await click('#move-part');
+    await click('#scene [data-tile="18"]');
+    assert.match(await evaluate(`document.getElementById('farm-notice').textContent`),/Swapped Lettuce and Clay media/);
+    assert.equal(await evaluate(`JSON.parse(localStorage.getItem('sunwell-workshop-1-farm')).board[18].g`),1);
+    assert.equal(await evaluate(`JSON.parse(localStorage.getItem('sunwell-workshop-1-farm')).board[17].t`),'filter');
+    await click('#undo');
+    assert.equal(await evaluate(`localStorage.getItem('sunwell-workshop-1-farm')`),beforeSwap);
     console.log('Sunwell actual Chrome relocation reports lost and regained crop connectivity.');
 
     // On the narrow viewport, individual crop controls are below the

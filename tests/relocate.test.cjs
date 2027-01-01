@@ -44,22 +44,25 @@ const src=fs.readFileSync(require.resolve('../dist/greenhouse.js'),'utf8');
 const pick=src.slice(src.indexOf('function pick('),src.indexOf("S.addEventListener('click'"));
 const commit=src.slice(src.indexOf('const commit='),src.indexOf('const center='));
 const undo=src.slice(src.indexOf("$('undo').onclick"),src.indexOf("$('grow').onclick"));
-test('real tile action relocates crops atomically, rejects occupied targets, saves and undoes once',()=>{
+test('real tile action relocates crops atomically or swaps with occupied targets, saves and undoes once',()=>{
  const board=Array(40).fill(null);
  board[17]={...item('bed','lettuce',1)};
  board[18]=item('filter','clay');board[14]=item('battery','starter');
  const farm={...s.fresh(),hour:18,charge:120,seedBank:{lettuce:1}};
  const messages=[],saves=[],button={};
  const c=vm.createContext({board,farm,tool:'move',variant:'',selected:17,focus:17,undo:[],mode:'steward',watch:false,
-   habitats:{steward:'mountain'},sim:s,loops,movePart,data:{bed:{lettuce:['Lettuce']}},
+   habitats:{steward:'mountain'},sim:s,loops,movePart,data:{bed:{lettuce:['Lettuce']},filter:{clay:['Clay']}},
    $:()=>button,window:{},S:{querySelector:()=>null},document:{activeElement:{},body:{classList:{contains:()=>false}}},
    setPreview(){},refresh(){},save(){saves.push(structuredClone({board:c.board,farm:c.farm}));},notice(msg){messages.push(msg)}
  });
  vm.runInContext(commit+pick+undo+'\npick(18,false)',c);
- assert.match(messages.at(-1),/unoccupied/);
- assert.equal(c.selected,17);
- assert.equal(c.undo.length,0);
- assert.equal(saves.length,0);
+ assert.match(messages.at(-1),/Swapped Lettuce and Clay/);
+ assert.equal(c.selected,18);
+ assert.equal(c.board[18],board[17]);assert.equal(c.board[17],board[18]);
+ assert.equal(c.undo.length,1);assert.equal(saves.length,1);
+ vm.runInContext('$("undo").onclick()',c);
+ assert.equal(c.board,board);assert.equal(c.farm,farm);
+ c.selected=17;c.tool='move';saves.length=0;
  vm.runInContext('pick(19,false)',c);
  assert.equal(c.tool,'inspect');assert.equal(c.selected,19);
  assert.equal(c.board[17],null);assert.equal(c.board[19],board[17]);
@@ -88,6 +91,7 @@ test('the inspector move control starts and cancels placement without mutating p
  context.watch=true;move.onclick();assert.equal(context.tool,'inspect');
  context.watch=false;guided=true;move.onclick();assert.equal(context.tool,'inspect');
  guided=false;context.selected=0;move.onclick();assert.equal(context.tool,'inspect');
+ context.board=Array(40).fill(item('bed','lettuce',.6));context.selected=17;move.onclick();assert.equal(context.tool,'move','a filled terrace can still rearrange parts');
 });
 
 test('a move reports lost and restored filtered connections including a relocated crop itself',()=>{

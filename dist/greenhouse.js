@@ -8,9 +8,9 @@ const item=(t,v,g=0)=>({t,v,g}); const key=(x,y)=>y*W+x;
 const samePart=(o,t,v)=>!!o&&o.t===t&&o.v===v;
 // Relocation is one atomic layout change. Rebuilding a mature crop or
 // removing a charged rack first would reset growth or discard stored energy.
-function movePart(board,from,to){
- if(!Number.isInteger(from)||!Number.isInteger(to)||from<0||from>=board.length||to<0||to>=board.length||!board[from]||board[to]!==null)return null;
- const next=board.slice();next[to]=next[from];next[from]=null;return next;
+function movePart(board,from,to,allowSwap=false){
+ if(!Number.isInteger(from)||!Number.isInteger(to)||from<0||from>=board.length||to<0||to>=board.length||!board[from]||from===to||(!allowSwap&&board[to]!==null))return null;
+ const next=board.slice();next[to]=next[from];next[from]=board[to];return next;
 }
 function starter(){const a=Array(W*H).fill(null);for(const [x,y,t,v,g] of [[1,1,'tank','goldfish'],[2,1,'pipe','copper'],[3,1,'filter','clay'],[4,1,'pipe','copper'],[4,2,'bed','lettuce',.57],[4,3,'pipe','copper'],[3,3,'pipe','copper'],[2,3,'bed','flower',.86],[1,3,'pipe','copper'],[1,2,'pipe','copper'],[6,0,'solar','silicon'],[7,0,'solar','glass'],[6,3,'lamp','amber'],[0,4,'lamp','jade']])a[key(x,y)]=item(t,v,g);return a}
 // The overlook is a separate, read-only composition; it never replaces a player's layout.
@@ -487,7 +487,7 @@ function drawPlacement(){
  }
  const existing=board[tile], erase=tool==='erase';
  if(tool==='move'){
-  if(!movePart(board,selected,tile)){view.replaceChildren();return;}
+  if(!movePart(board,selected,tile,true)){view.replaceChildren();return;}
   const [x,y]=center(tile);
   view.innerHTML='<rect class="placement-pad" x="'+(x-38)+'" y="'+(y-30)+'" width="76" height="60" rx="9"/>';
   return;
@@ -612,21 +612,21 @@ function toolUI(){
  hint.hidden=!part&&tool!=='erase'&&tool!=='move';
  const move=$('move-part'), source=board[selected];
  move.hidden=watch||!source||!['inspect','move'].includes(tool)||document.body.classList.contains('guided');
- move.disabled=tool!=='move'&&!board.includes(null);
- move.textContent=tool==='move'?'Cancel move':'Move '+(source?data[source.t][source.v][0]:'part');
+ move.disabled=false;
+ move.textContent=tool==='move'?'Cancel move':'Move / swap '+(source?data[source.t][source.v][0]:'part');
  renderInspectShortcut();
  const seeds=mode==='steward'&&tool==='bed'?sim.seedAvailability(board,farm,variant):null;
- hint.textContent=tool==='move'?'Choose an empty tile to move the selected part. Inspect or Escape cancels.':seeds&&!seeds.source?'Collect seeds from a mature '+part+' bed or choose a different part.':part?'Place '+part+' on a tile. Replacing a part needs confirmation. Use West or East beds for larger tiles.':tool==='erase'?'Choose a tile to remove. Undo puts it back.':'';
+ hint.textContent=tool==='move'?'Choose an empty tile to move the selected part, or an occupied tile to swap both parts. Inspect or Escape cancels.':seeds&&!seeds.source?'Collect seeds from a mature '+part+' bed or choose a different part.':part?'Place '+part+' on a tile. Replacing a part needs confirmation. Use West or East beds for larger tiles.':tool==='erase'?'Choose a tile to remove. Undo puts it back.':'';
 }
 $('move-part').onclick=()=>{
  if(watch||document.body.classList.contains('guided'))return;
  if(tool==='move'){
   tool='inspect';variant='';toolUI();setPreview(null);notice('Move cancelled.');return;
  }
- if(tool!=='inspect'||!board[selected]||!board.includes(null))return;
+ if(tool!=='inspect'||!board[selected])return;
  const label=data[board[selected].t][board[selected].v][0];
  tool='move';variant='';toolUI();setPreview(null);
- notice('Move '+label+' to an empty tile. Its progress and settings stay intact.');
+ notice('Move '+label+' to an empty tile or swap with an occupied tile. Both parts keep their progress and settings.');
  focusPlacementBoard();
 };
 function fieldStatus(){
@@ -1015,17 +1015,18 @@ function pick(i,keyboard){if(watch||$('replacement-dialog')?.open)return;if(wind
  const hadTileFocus=document.activeElement===S.querySelector('[data-tile="'+i+'"]');
  setPreview(null);
  if(tool==='move'){
-  const next=movePart(board,selected,i);
-  if(!next){notice('Choose an unoccupied tile for the move, or cancel.');return;}
+  const next=movePart(board,selected,i,true);
+  if(!next){notice('Choose a different tile to move or swap, or cancel.');return;}
   const label=data[board[selected].t][board[selected].v][0];
+  const swapped=board[i],action=swapped?'Swapped '+label+' and '+data[swapped.t][swapped.v][0]+'.':'Moved '+label+'.';
   let connectionNotice='';
-  if(['tank','pipe','filter','bed'].includes(board[selected].t)){
+  if(['tank','pipe','filter','bed'].includes(board[selected].t)||['tank','pipe','filter','bed'].includes(swapped?.t)){
    const before=loops(board).wet,after=loops(next).wet;
    let lost=0,restored=0;
    // Compare crop identities, not tile addresses: a relocated bed retains
    // its growth and may either lose or regain its own filtered connection.
    for(const [pos,part] of board.entries())if(part?.t==='bed'){
-    const destination=pos===selected?i:pos;
+    const destination=pos===selected?i:pos===i?selected:pos;
     if(before.has(pos)&&!after.has(destination))lost++;
     if(!before.has(pos)&&after.has(destination))restored++;
    }
@@ -1033,7 +1034,7 @@ function pick(i,keyboard){if(watch||$('replacement-dialog')?.open)return;if(wind
    if(restored)connectionNotice+=' '+restored+' bed'+(restored===1?' regained its':'s regained their')+' filtered return path.';
   }
   selected=i;focus=i;tool='inspect';variant='';
-  commit(next,'Moved '+label+'. Progress and settings preserved.'+connectionNotice);
+  commit(next,action+' Progress and settings preserved.'+connectionNotice);
  }else{
   const o=board[i],select=()=>{selected=i;focus=i;};
   if(tool==='inspect'){select();refresh();notice(o?'Inspecting '+data[o.t][o.v][0]+'.':'This space is ready to build.');}
