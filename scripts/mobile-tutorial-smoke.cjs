@@ -538,6 +538,26 @@ async function main() {
     assert.equal(await evaluate(`document.querySelector('${retrySelector}').parentElement.hidden`),true);
     assert.deepEqual(await savedCreative(),newerLayout);
     console.log('Sunwell actual Chrome stale Undo and Retry preserve a newer stored layout.');
+    // A habitat lives in a different storage record. Undoing a stale habitat
+    // move cannot reset the newer tab's habitat even though its board is safe.
+    await click('#habitat');
+    await click('#field-cards .part-card:nth-child(1) button');
+    assert.equal(await evaluate(`JSON.parse(localStorage.getItem('sunwell-workshop-1')).habitats.creative`),'mountain');
+    const newestLayout=await evaluate(`(()=>{
+      const key='sunwell-sandbox-1',board=JSON.parse(localStorage.getItem(key));
+      board[37]={t:'solar',v:'silicon',g:0};localStorage.setItem(key,JSON.stringify(board));return board;
+    })()`);
+    await click('#undo');
+    assert.match(await evaluate(`document.querySelector('.game-title .over').textContent`),/TIDEGLASS COAST/);
+    assert.equal(await evaluate(`JSON.parse(localStorage.getItem('sunwell-workshop-1')).habitats.creative`),'mountain');
+    assert.deepEqual(await savedCreative(),newestLayout);
+    await click(retrySelector);
+    assert.equal(await evaluate(`JSON.parse(localStorage.getItem('sunwell-workshop-1')).habitats.creative`),'mountain');
+    assert.deepEqual(await savedCreative(),newestLayout);
+    await call('Page.reload');
+    await until(async()=>evaluate(`document.querySelector('.game-title .over')?.textContent==='MOUNTAIN GLASSHOUSE'`),'newer habitat after reload');
+    assert.equal(await evaluate(`document.querySelector('${retrySelector}').parentElement.hidden`),true);
+    console.log('Sunwell actual Chrome stale habitat Undo and Retry preserve both the newer layout and habitat.');
     // Exercise the real music toggle using simulated media promises, without
     // playback: a slow first source must not leave the control silently enabled.
     await evaluate(`(()=>{

@@ -117,13 +117,25 @@ const valid=a=>Array.isArray(a)&&a.length===W*H&&a.every(o=>!o||(Object.hasOwn(d
 const pendingSaves=new Map();
 // Remember the durable layout from which this tab is working. A failed
 // browser write retains its original baseline, including across mode switches.
-const layoutBaselines=new Map();
+const layoutBaselines=new Map(),habitatBaselines=new Map();
+// Habitat changes belong to the same workbench as its layout. Keep them
+// pending separately from ordinary preferences until that layout is saved.
+const pendingHabitats=new Map();
+let pendingSettings={};
 const isLayoutKey=k=>k===storeKey||k===farmStoreKey;
+const workbenchFor=k=>k===storeKey?'creative':'steward';
+const diskSettings=()=>{
+ try{const raw=localStorage.getItem(settingsKey);try{return JSON.parse(raw)||{};}catch{return {};}}
+ catch{return undefined;}
+};
+const savedHabitat=(settings,k)=>Object.hasOwn(sim.habitats,settings?.habitats?.[workbenchFor(k)])?settings.habitats[workbenchFor(k)]:'mountain';
 const diskSnapshot=k=>{try{return localStorage.getItem(k);}catch{return undefined;}};
 const layoutConflict=k=>{
  if(!isLayoutKey(k)||!layoutBaselines.has(k))return false;
  const snapshot=diskSnapshot(k);
- return snapshot!==undefined&&snapshot!==layoutBaselines.get(k);
+ if(snapshot!==undefined&&snapshot!==layoutBaselines.get(k))return true;
+ const settings=diskSettings();
+ return settings!==undefined&&habitatBaselines.has(k)&&savedHabitat(settings,k)!==habitatBaselines.get(k);
 };
 const saveWarning=document.createElement('p'), saveStatus=document.createElement('span'), retrySave=document.createElement('button');
 saveWarning.hidden=true;saveStatus.setAttribute('role','status');
@@ -131,14 +143,14 @@ retrySave.type='button';retrySave.setAttribute('data-save-retry','');retrySave.t
 saveWarning.append(saveStatus,retrySave);
 S.before(saveWarning);
 function showSaveStatus(){
- const dirty=pendingSaves.size>0;
+ const dirty=pendingSaves.size>0||pendingHabitats.size>0||Object.keys(pendingSettings).length>0;
  if(!dirty&&document.activeElement===retrySave)(S.querySelector('[tabindex="0"]')||$('watch')).focus();
  saveWarning.hidden=!dirty;
- const conflict=[...pendingSaves.keys()].some(layoutConflict);
- const message=conflict?'Another tab saved a newer greenhouse. Retry will not overwrite it; your changes are only in this tab. Reload to see the newer greenhouse (your unsaved changes will be lost). ':dirty?'Changes are saved only in this tab for now. Closing or reloading can lose them. ':'';
+ const conflict=[...pendingSaves.keys(),...pendingHabitats.keys()].some(layoutConflict);
+ const message=conflict?'Another tab saved a newer greenhouse. Retry will not overwrite it; your unsaved changes are only in this tab. Reload to see the newer greenhouse (your unsaved changes will be lost). ':dirty?'Some changes are saved only in this tab for now. Closing or reloading can lose them. ':'';
  if(saveStatus.textContent!==message)saveStatus.textContent=message;
 }
-const read=k=>{if(pendingSaves.has(k))return pendingSaves.get(k);try{return JSON.parse(localStorage.getItem(k));}catch{return null;}};
+const read=k=>{if(k===settingsKey)return {...diskSettings(),...pendingSettings};if(pendingSaves.has(k))return pendingSaves.get(k);try{return JSON.parse(localStorage.getItem(k));}catch{return null;}};
 const write=(k,v,keepPending=true)=>{
  if(layoutConflict(k)){
   if(keepPending)pendingSaves.set(k,v);
@@ -154,7 +166,11 @@ const write=(k,v,keepPending=true)=>{
  showSaveStatus();
  return true;
 };
-retrySave.onclick=()=>{for(const [k,v] of Array.from(pendingSaves))write(k,v);};
+retrySave.onclick=()=>{
+ for(const [k,v] of Array.from(pendingSaves))write(k,v);
+ for(const k of pendingHabitats.keys())persistHabitat(k);
+ if(Object.keys(pendingSettings).length)saveSettings({});
+};
 const savedSettings=read(settingsKey);
 let paused=savedSettings?.paused===true;
 const clockSteps=[1,6,12,24];
@@ -170,10 +186,13 @@ const undoHistory=new Map();
 const modeSnapshot=()=>JSON.stringify(read(mode==='creative'?storeKey:settingsKey+'-farm'));
 function loadMode(){
  const k=mode==='creative'?storeKey:farmStoreKey;
- if(!pendingSaves.has(k)||!layoutBaselines.has(k)){
+ if((!pendingSaves.has(k)&&!pendingHabitats.has(k))||!layoutBaselines.has(k)){
   const snapshot=diskSnapshot(k);
   if(snapshot!==undefined)layoutBaselines.set(k,snapshot);
   else layoutBaselines.delete(k);
+  const settings=diskSettings();
+  if(settings!==undefined)habitatBaselines.set(k,savedHabitat(settings,k));
+  else habitatBaselines.delete(k);
  }
  if(mode==='creative'){const a=read(storeKey);board=valid(a)?a:starter();}
  else {
@@ -190,23 +209,39 @@ loadMode();
 // Keep the snapshot this workbench actually loaded or wrote. A passive mode
 // switch must not overwrite newer edits made in a second tab.
 let currentSnapshot=modeSnapshot();
-const save=()=>{
+const save=(habitatChanged=false)=>{
+ const k=mode==='creative'?storeKey:farmStoreKey;
+ if(habitatChanged){
+  if(habitats[mode]===habitatBaselines.get(k))pendingHabitats.delete(k);
+  else pendingHabitats.set(k,habitats[mode]);
+ }
  const payload=mode==='creative'?board:{board,farm};
- write(mode==='creative'?storeKey:settingsKey+'-farm',payload);
+ write(k,payload);
  currentSnapshot=JSON.stringify(payload);
+ persistHabitat(k);
 };
-// A tab may have an older view of the other settings. Persist only the
-// preference the player changed, retaining any valid newer saved values.
-const saveSettings=patch=>{
- const latest=read(settingsKey),savedHabitats={...habitats};
- for(const k of Object.keys(savedHabitats))if(Object.hasOwn(sim.habitats,latest?.habitats?.[k]))savedHabitats[k]=latest.habitats[k];
- return write(settingsKey,{
-  mode:patch.mode??(['creative','steward'].includes(latest?.mode)?latest.mode:mode),
-  habitats:{...savedHabitats,...patch.habitats},
-  paused:patch.paused??(typeof latest?.paused==='boolean'?latest.paused:paused),
-  advanceHours:patch.advanceHours??(clockSteps.includes(latest?.advanceHours)?latest.advanceHours:advanceHours)
- });
+// Rebase pending preference changes on the latest settings. The habitat of
+// an unsaved workbench must never leak into a mode, clock or scenery write.
+const flushSettings=(habitatChange={})=>{
+ const latest=diskSettings();
+ if(latest===undefined){showSaveStatus();return false;}
+ const value={
+  mode:pendingSettings.mode??(['creative','steward'].includes(latest.mode)?latest.mode:mode),
+  habitats:{creative:savedHabitat(latest,storeKey),steward:savedHabitat(latest,farmStoreKey),...habitatChange},
+  paused:pendingSettings.paused??(typeof latest.paused==='boolean'?latest.paused:paused),
+  advanceHours:pendingSettings.advanceHours??(clockSteps.includes(latest.advanceHours)?latest.advanceHours:advanceHours)
+ };
+ if(!write(settingsKey,value,false))return false;
+ pendingSettings={};showSaveStatus();return true;
 };
+const saveSettings=patch=>{pendingSettings={...pendingSettings,...patch};return flushSettings();};
+function persistHabitat(k){
+ if(!pendingHabitats.has(k)||pendingSaves.has(k)||layoutConflict(k))return;
+ const habitat=pendingHabitats.get(k);
+ if(flushSettings({[workbenchFor(k)]:habitat})){
+  habitatBaselines.set(k,habitat);pendingHabitats.delete(k);showSaveStatus();
+ }
+}
 const notice=msg=>{$('notice').textContent=msg;$('farm-notice').textContent=mode==='steward'?msg:'';};
 const commit=(next,msg,nextFarm=farm,nextHabitat=habitats[mode])=>{
  const habitatChanged=nextHabitat!==habitats[mode];
@@ -218,7 +253,7 @@ const commit=(next,msg,nextFarm=farm,nextHabitat=habitats[mode])=>{
   nextFarm={...nextFarm,charge:b.charge,
    achieved:{...nextFarm.achieved,loop:!!nextFarm.achieved.loop||(b.pumpOn&&water.wet.size>0)}};
  }
- board=next;farm=nextFarm;save();if(habitatChanged)saveSettings({habitats:{[mode]:habitats[mode]}});refresh();notice(msg);
+ board=next;farm=nextFarm;save(habitatChanged);refresh();notice(msg);
 };
 const center=i=>[X+(i%W+.5)*C,Y+(Math.floor(i/W)+.5)*R];const rect=(x,y,w,h,r,fill,stroke='none')=>'<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="'+r+'" fill="'+fill+'" stroke="'+stroke+'"/>';
 const ellipse=(x,y,rx,ry,c,attr='')=>'<ellipse cx="'+x+'" cy="'+y+'" rx="'+rx+'" ry="'+ry+'" fill="'+c+'" '+attr+'/>';
@@ -697,7 +732,11 @@ function setMode(next){
  // validated saved settings before writing the selected mode so another
  // tab's newer habitat, clock step and scenery preference are preserved.
  const latest=read(settingsKey);
- for(const k of Object.keys(habitats))if(Object.hasOwn(sim.habitats,latest?.habitats?.[k]))habitats[k]=latest.habitats[k];
+ for(const k of Object.keys(habitats)){
+  const key=k==='creative'?storeKey:farmStoreKey;
+  if(pendingHabitats.has(key))habitats[k]=pendingHabitats.get(key);
+  else if(!pendingSaves.has(key))habitats[k]=savedHabitat(latest,key);
+ }
  if(typeof latest?.paused==='boolean')paused=latest.paused;
  if(clockSteps.includes(latest?.advanceHours))advanceHours=latest.advanceHours;
  renderMotion();
@@ -1100,7 +1139,7 @@ $('undo').onclick=()=>{
  const previous=undo.pop(),habitatChanged=habitats[mode]!==previous.habitat;
  ({board,farm}=previous);
  habitats[mode]=previous.habitat;
- save();if(habitatChanged)saveSettings({habitats:{[mode]:habitats[mode]}});
+ save(habitatChanged);
  const relocked=refresh();notice(relocked?'Undid the last change. That part is locked again; choose another tool.':habitatChanged?'Returned to '+sim.habitats[habitats[mode]].name+'.':'Undid the last change.');
  // The final undo disables its button; resume at the visible board entry.
  if(returnToBoard)S.querySelector('.tile[tabindex="0"]')?.focus({preventScroll:true});
