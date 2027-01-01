@@ -161,3 +161,70 @@ test('stale layout edits and save retries preserve a newer other-tab save',()=>{
  assert.equal(state.snapshot().farm.day,7);
  assert.match(state.status(),/another tab/i);
 });
+
+test('a layout and its chosen habitat remain together when another tab saves or storage temporarily fails',()=>{
+ const src=fs.readFileSync(require.resolve('../dist/greenhouse.js'),'utf8');
+ const section=src.slice(src.indexOf("const $=id=>"),src.indexOf("const center="));
+ const switcher=src.slice(src.indexOf("function setMode(next)"),src.indexOf("$('creative').onclick"));
+ const undoHandler=src.slice(src.indexOf("$('undo').onclick"),src.indexOf("$('grow').onclick"));
+ const node=()=>({before(){},append(){},setAttribute(){},querySelector(){return null;}});
+ const elems=new Map(),doc={createElement:node,getElementById(id){if(!elems.has(id))elems.set(id,node());return elems.get(id);},body:{classList:{contains:()=>false}},activeElement:null};
+ const disk=new Map();let failingKey='';
+ const localStorage={getItem:k=>disk.get(k)??null,setItem(k,v){if(k===failingKey)throw Error('QuotaExceededError');disk.set(k,v);}};
+ const g=require('../dist/greenhouse.js'),s=require('../dist/systems.js');
+ const farmKey='sunwell-workshop-1-farm',settings='sunwell-workshop-1';
+ const readSettings=()=>JSON.parse(disk.get(settings));
+ const make=()=>new Function('document','localStorage','window','sim','loops','starter',`
+  const W=8,H=5,data={tank:{goldfish:1},bed:{lettuce:1}};
+  const setPreview=()=>{},toolUI=()=>{},refresh=()=>false,renderMotion=()=>{};
+  ${section}
+  ${switcher}
+  ${undoHandler}
+  return {move(h){commit(board,'move',farm,h);},edit(tile,part){const next=board.slice();next[tile]=part;commit(next,'edit');},setMode,undo:()=>$('undo').onclick(),retry:()=>retrySave.onclick(),status:()=>saveStatus.textContent,snapshot:()=>({board,farm,habitat:habitats[mode]})};
+ `)(doc,localStorage,{},s,g.loops,()=>Array(40).fill(null));
+ const tank=g.item('tank','goldfish'),bed=g.item('bed','lettuce');
+ const tab=make();tab.setMode('steward');tab.edit(9,tank);tab.move('coast');
+ const saved=JSON.parse(disk.get(farmKey));
+ saved.board[10]=bed;
+ disk.set(farmKey,JSON.stringify(saved));
+ // A stale Undo (a previous habitat move) must not update the other tab's habitat.
+ tab.undo();
+ assert.equal(readSettings().habitats.steward,'coast');
+ assert.deepEqual(JSON.parse(disk.get(farmKey)),saved);
+ assert.equal(tab.snapshot().habitat,'mountain');
+ assert.match(tab.status(),/another tab/i);
+ tab.retry();assert.equal(readSettings().habitats.steward,'coast');
+ // A separate tab changed just the habitat, not the layout bytes.
+ const second=make();
+ disk.set(settings,JSON.stringify({...readSettings(),habitats:{...readSettings().habitats,steward:'mountain'}}));
+ second.edit(11,tank);
+ assert.deepEqual(JSON.parse(disk.get(farmKey)),saved);
+ assert.match(second.status(),/another tab/i);
+ // If the layout write fails, the habitat cannot leak into durable settings.
+ const third=make();failingKey=farmKey;third.move('coast');
+ assert.equal(readSettings().habitats.steward,'mountain');
+ assert.equal(third.snapshot().habitat,'coast');
+ third.setMode('creative');third.setMode('steward');
+ assert.equal(third.snapshot().habitat,'coast');
+ assert.equal(readSettings().habitats.steward,'mountain');
+ // A successful retry writes both and preserves unrelated preferences.
+ disk.set(settings,JSON.stringify({...readSettings(),paused:true,advanceHours:24,habitats:{creative:'coast',steward:'mountain'}}));
+ failingKey='';third.retry();
+ assert.deepEqual(readSettings(),{mode:'steward',habitats:{creative:'coast',steward:'coast'},paused:true,advanceHours:24});
+ assert.equal(third.status(),'');
+ // The settings write itself can also fail after the layout succeeds.
+ const fourth=make();failingKey=settings;fourth.move('mountain');
+ assert.equal(readSettings().habitats.steward,'coast');
+ assert.equal(fourth.snapshot().habitat,'mountain');
+ assert.match(fourth.status(),/only in this tab/i);
+ failingKey='';fourth.retry();
+ assert.equal(readSettings().habitats.steward,'mountain');
+ assert.equal(fourth.status(),'');
+ // Ordinary pending preference writes are not a snapshot of the other
+ // workbench's settings. Retry must only reapply the preference we changed.
+ const fifth=make();failingKey=settings;fifth.setMode('creative');
+ disk.set(settings,JSON.stringify({mode:'steward',habitats:{creative:'mountain',steward:'coast'},paused:true,advanceHours:1}));
+ failingKey='';fifth.retry();
+ assert.deepEqual(readSettings(),{mode:'creative',habitats:{creative:'mountain',steward:'coast'},paused:true,advanceHours:1});
+ assert.equal(fifth.status(),'');
+});
