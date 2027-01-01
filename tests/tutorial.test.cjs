@@ -14,7 +14,7 @@ function workshop(mode='creative', prior=null, hasSave=true, initialBoard=Array(
   });
   return elements.get(id);
  };
- let saved=prior?JSON.stringify(prior):null, failWrites=false, failReset=false;
+ let saved=prior?JSON.stringify(prior):null, failWrites=false, failReset=false, layoutConflict=false;
  const tileAttrs=Array.from({length:40},(_,i)=>new Map([['tabindex',i===0?'0':'-1']]));
  const tiles=tileAttrs.map((attrs,i)=>({
   ...node('tile-'+i),classList:{add(){},remove(){}},dataset:{tile:String(i)},setAttribute:(key,value)=>attrs.set(key,value),
@@ -32,10 +32,10 @@ function workshop(mode='creative', prior=null, hasSave=true, initialBoard=Array(
   window:{sunwellTerraceView:{followGuide:i=>cameraTargets.push(i)}},CustomEvent:class{constructor(_,options){this.detail=options.detail;}},localStorage:{getItem:()=>saved,setItem:(_,value)=>{const record=JSON.parse(value);if(failWrites===true||(typeof failWrites==='function'&&failWrites(record)))throw new Error('QuotaExceededError');events.push(['guide',record]);saved=value}},
  });
  const guide=window.sunwellTutorial;
- guide.initialize({hasSave,isValidLayout:a=>Array.isArray(a)&&a.length===40&&a.every(o=>o===null||['tank','pipe','filter','bed','solar','battery','lamp'].includes(o.t)),isCreative:()=>mode==='creative',reset:(snapshot,options)=>{events.push(['reset',options]);if(failReset)return false;resets.push({mode,snapshot});return true},choose(){}});
+ guide.initialize({hasSave,isValidLayout:a=>Array.isArray(a)&&a.length===40&&a.every(o=>o===null||['tank','pipe','filter','bed','solar','battery','lamp'].includes(o.t)),isCreative:()=>mode==='creative',hasLayoutConflict:()=>layoutConflict,reset:(snapshot,options)=>{events.push(['reset',options]);if(failReset)return false;resets.push({mode,snapshot});return true},choose(){}});
  const render=(board=initialBoard)=>guide.render({board,powered:false,wet:new Set(),tool:'inspect'});
  render();
- return {node,guide,events,entries,cameraTargets,tabEntries:()=>tabEntries().map(tile=>+tile.dataset.tile),failReset(value){failReset=value},active:()=>active,classes,resets,render,saved:()=>saved,failWrites(value){failWrites=value},externalWrite(value){saved=value===null?null:JSON.stringify(value)},setMode(value){mode=value}};
+ return {node,guide,events,entries,cameraTargets,tabEntries:()=>tabEntries().map(tile=>+tile.dataset.tile),failReset(value){failReset=value},setLayoutConflict(value){layoutConflict=value},active:()=>active,classes,resets,render,saved:()=>saved,failWrites(value){failWrites=value},externalWrite(value){saved=value===null?null:JSON.stringify(value)},setMode(value){mode=value}};
 }
 test('dismissal clears the pending tutorial action as well as its panel',()=>{
  const w=workshop();
@@ -296,4 +296,18 @@ test('an old tab cannot restore or clear a recovery copy changed by another tab'
  active.externalWrite({active:false,previous:newer});
  active.node('lessonSkip').onclick();
  assert.deepEqual(JSON.parse(active.saved()),{active:false,previous:newer});
+});
+
+test('a stale working layout cannot become the guide recovery copy or change existing recovery metadata',()=>{
+ const board=recoveryBoard();
+ for(const prior of [null,{active:true,previous:board}]){
+  const w=workshop('creative',prior,true,board);
+  if(prior)w.node('lessonSkip').onclick();
+  const before=w.saved();
+  w.node('help').onclick();w.setLayoutConflict(true);
+  w.node('lessonNext').onclick();
+  assert.deepEqual(w.resets,[]);
+  assert.equal(w.saved(),before);
+  assert.match(w.node('lessonText').textContent,/Another tab saved a newer greenhouse.*Reload/);
+ }
 });

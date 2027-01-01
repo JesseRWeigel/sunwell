@@ -101,7 +101,7 @@ if(typeof document !== 'undefined') (() => {
     remember();
   }
   function begin(keep) {
-    if(!api.isCreative?.()) return false;
+    if(!api.isCreative?.()||api.hasLayoutConflict?.()) return false;
     const backup=keep?last?.board?.map(o=>o?{...o}:null):previous;
     // Store the recovery copy before replacing the working layout.
     if(keep&&(!backup||!remember(true,backup))) return false;
@@ -116,7 +116,7 @@ if(typeof document !== 'undefined') (() => {
     return true;
   }
   function restore() {
-    if(!api.isCreative?.()||!previous) return false;
+    if(!api.isCreative?.()||!previous||api.hasLayoutConflict?.()) return false;
     // Leave an inactive recovery copy on disk until the old layout is durable.
     if(!remember(false,previous)||!api.reset(previous,{requireSave:true})) return false;
     previous=null;
@@ -153,7 +153,7 @@ if(typeof document !== 'undefined') (() => {
         if(confirming) {
           if(previous) {
             if(!restore()) {
-              display('Could not restore your greenhouse', guideConflict()?'Another tab changed the guide recovery copy. This greenhouse is unchanged. Reload to see the latest saved guide, or stay here.':'This greenhouse is unchanged and your earlier recovery copy is still available. Retry when browser storage is available, or stay here.', 'FIELD GUIDE', 'Retry returning to earlier greenhouse', 'Stay here');
+              display('Could not restore your greenhouse', api.hasLayoutConflict?.()?'Another tab saved a newer greenhouse. This greenhouse is unchanged. Reload to see the latest saved layout, or stay here.':guideConflict()?'Another tab changed the guide recovery copy. This greenhouse is unchanged. Reload to see the latest saved guide, or stay here.':'This greenhouse is unchanged and your earlier recovery copy is still available. Retry when browser storage is available, or stay here.', 'FIELD GUIDE', 'Retry returning to earlier greenhouse', 'Stay here');
               get('lessonSkip').focus();
               return;
             }
@@ -161,7 +161,7 @@ if(typeof document !== 'undefined') (() => {
             get('help').focus();
           } else {
             if(!begin(true)) {
-              display('Could not save a recovery copy', guideConflict()?'Another tab changed the guide recovery copy. Your greenhouse is unchanged. Reload to see the latest saved guide, or stay here.':'Your greenhouse is unchanged. Retry when browser storage is available, or stay here.', 'FIELD GUIDE', 'Retry starting guide', 'Stay here');
+              display('Could not save a recovery copy', api.hasLayoutConflict?.()?'Another tab saved a newer greenhouse. This greenhouse is unchanged. Reload to see the latest saved layout, or stay here.':guideConflict()?'Another tab changed the guide recovery copy. Your greenhouse is unchanged. Reload to see the latest saved guide, or stay here.':'Your greenhouse is unchanged. Retry when browser storage is available, or stay here.', 'FIELD GUIDE', 'Retry starting guide', 'Stay here');
               get('lessonSkip').focus();
               return;
             }
