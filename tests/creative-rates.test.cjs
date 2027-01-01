@@ -116,3 +116,32 @@ test('Creative workbench previews exactly which plants can grow and why others c
  assert.equal($('grow').attributes['aria-describedby'],undefined);
  ctx.guided=false;ctx.watch=true;render();assert.equal($('creative-next').hidden,true);
 });
+
+test('Creative solar inspector forecasts partial growth loss and stopping circulation before Remove',()=>{
+ const vm=require('node:vm');
+ const fn=source.slice(source.indexOf('function detail(){'),source.indexOf('function refresh(){'));
+ const board=Array(40).fill(null);
+ for(const [i,t,v] of [[9,'tank','goldfish'],[10,'pipe','copper'],[17,'bed','basil'],[18,'filter','clay'],[13,'solar','glass'],[14,'solar','glass']])board[i]=g.item(t,v);
+ const inspect=()=>{
+  let lines;
+  const box={querySelectorAll:()=>[],append(){}};
+  vm.runInNewContext(fn+'\ndetail()',{
+   $:()=>box,board,mode:'creative',selected:13,habitats:{creative:'mountain'},sim,loops:g.loops,energy:g.energy,mature:g.mature,
+   watery:o=>['tank','pipe','filter','bed'].includes(o.t),renderInspectShortcut(){},data:{solar:{glass:['Glass solar','Panel']}},
+   listStats:info=>{lines=Array.from(info);return {};},document:{createElement:()=>({})}
+  });
+  return lines.join(' ');
+ };
+ const before=structuredClone(board);
+ assert.match(inspect(),/Removing this panel: 2 → 1 solar power units/);
+ assert.match(inspect(),/Next Let it grow if removed: 1 bed grows less/);
+ assert.doesNotMatch(inspect(),/circulation stops/);
+ assert.deepEqual(board,before);
+ board[14]=null;
+ assert.match(inspect(),/Removing this panel: 1 → 0 solar power units.*circulation stops/);
+ assert.match(inspect(),/Next Let it grow if removed: 1 bed grows less/);
+ board[17].g=1;
+ assert.match(inspect(),/0 beds grow less/);
+ board[10]=null;
+ assert.doesNotMatch(inspect(),/circulation stops/);
+});
