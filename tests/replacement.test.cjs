@@ -35,7 +35,7 @@ function fixture({mode='steward',charge=120,connected=false,deferClose=false}={}
  const pick=source.slice(source.indexOf('function pick('),source.indexOf("S.addEventListener('click'"));
  const undo=source.slice(source.indexOf("$('undo').onclick"),source.indexOf("$('grow').onclick"));
  const locked=source.slice(source.indexOf('const locked='),source.indexOf('function listStats('));
- const api=new Function('document','localStorage','sim','window','loops','starter','cropStatus','refresh',`
+ const api=new Function('document','localStorage','sim','window','loops','starter','cropStatus','refresh','previewCreativeGrowth','energy',`
   ${definitions}${state}${locked}
   const setPreview=()=>{};
   ${pick}${undo}
@@ -45,7 +45,7 @@ function fixture({mode='steward',charge=120,connected=false,deferClose=false}={}
    snapshot(){return {board,farm,selected,focus,undos:undo.length};},
    setWatch(value){watch=value;}
   };
- `)(doc,store,sim,{},game.loops,()=>Array(40).fill(null),game.cropStatus,()=>{refreshes++;return false;});
+ `)(doc,store,sim,{},game.loops,()=>Array(40).fill(null),game.cropStatus,()=>{refreshes++;return false;},game.previewCreativeGrowth,game.energy);
  const modal=doc.getElementById('replacement-dialog');
  return {api,modal,nodes,writes,focuses,disk,flushClose(){while(queuedCloses.length)queuedCloses.shift()();},refreshes:()=>refreshes};
 }
@@ -182,4 +182,24 @@ test('cancel and immediate re-click reopen atomically without stale close settli
  assert.equal(writes.length,1);assert.deepEqual(api.snapshot().farm.seedBank,{});
  api.undo();assert.deepEqual(api.snapshot().board,before.board);assert.deepEqual(api.snapshot().farm,before.farm);
  assert.equal(api.snapshot().undos,0);
+});
+
+test('Creative replacement warns when surviving beds lose plumbing or growth power before committing',()=>{
+ const {api,modal,nodes,writes}=fixture({mode:'creative',connected:true});
+ const before=structuredClone(api.snapshot());
+ const detail=()=>nodes.get('replacement-detail').textContent;
+ api.arm('solar','silicon');api.click(30);
+ assert.match(detail(),/1 of 2 existing connected beds loses its filtered return path/);
+ assert.match(detail(),/Next Let it grow: 1 bed grows before · 0 beds grow after/);
+ assert.deepEqual(api.snapshot(),before);assert.equal(writes.length,0);
+ modal.choose('cancel');
+ api.arm('pipe','blue');api.click(13);
+ assert.match(detail(),/Next Let it grow: 1 bed grows before · 0 beds grow after/);
+ assert.doesNotMatch(detail(),/loses its filtered return path/);
+ modal.choose('replace');
+ assert.equal(game.previewCreativeGrowth(api.snapshot().board,'mountain').growing,0);
+ api.undo();assert.deepEqual(api.snapshot().board,before.board);
+ api.arm('pipe','blue');api.click(31);
+ assert.doesNotMatch(detail(),/loses its filtered return path/);
+ assert.match(detail(),/Next Let it grow: 1 bed grows before · 1 bed grows after/);
 });
