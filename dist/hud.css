@@ -33,13 +33,14 @@
 #game .view-label #phase{opacity:.88;font-size:.68rem}
 #game .view-label #flow{font-size:.72rem}
 #game #tools{padding:0;background:none;border:0;border-radius:0;display:block}
-#game #observe{position:absolute;z-index:2;box-shadow:0 7px 20px #081b18a0;right:14px;bottom:16%;width:min(215px,22%);border:1px solid var(--hud-border);border-radius:12px;background:var(--hud);color:var(--hud-ink);padding:10px 12px;}
+/* Keep the inspector out of the playable grid, even with long tool forecasts. */
+#game #observe{position:relative;z-index:2;box-shadow:0 7px 20px #081b18a0;width:min(780px,100%);margin:7px auto 0;border:1px solid var(--hud-border);border-radius:12px;background:var(--hud);color:var(--hud-ink);padding:10px 12px;}
 #game #observe h2{font-size:1.21rem;margin:0}
 #game #info{font-size:.8rem;color:var(--hud-soft);line-height:1.35}
 #game #observe .crop{font-size:.78rem}
 #game #observe button.crop{min-height:30px;padding:4px 8px;margin:3px 5px 0 0}
 #game.guided-fallback #observe,.guided #game #observe,.watching #game #tools{display:none}
-#game .workbench{position:relative;z-index:2;width:max-content;max-width:100%;margin:-13px auto 0;padding:8px;display:grid;gap:6px;justify-items:center;background:var(--hud);border:1px solid var(--hud-border);border-radius:17px;box-shadow:0 8px 26px #0a1e19d0;}
+#game .workbench{position:relative;z-index:2;width:max-content;max-width:100%;margin:7px auto 0;padding:8px;display:grid;gap:6px;justify-items:center;background:var(--hud);border:1px solid var(--hud-border);border-radius:17px;box-shadow:0 8px 26px #0a1e19d0;}
 #game #palette{display:flex;gap:4px}
 #game #palette button{display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:52px;height:54px;gap:3px;text-align:center;font-size:.705rem;line-height:1.15;padding:5px 6px;border-radius:9px;background:#28453a;color:#f3edda;border:1px solid #ffffff17}
 #game #palette button[aria-pressed=true]{background:var(--hud-brass);color:#263121;border-color:#ffe9af}
