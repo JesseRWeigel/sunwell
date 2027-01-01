@@ -2,7 +2,7 @@ const test=require('node:test'),assert=require('node:assert/strict'),fs=require(
 const sim=require('../dist/systems.js'),game=require('../dist/greenhouse.js');
 const source=fs.readFileSync(require.resolve('../dist/greenhouse.js'),'utf8');
 
-function fixture({mode='steward',charge=120,connected=false,deferClose=false}={}){
+function fixture({mode='steward',charge=120,connected=false,deferClose=false,advanceHours=6}={}){
  const board=Array(40).fill(null);
  board[17]=game.item('bed','lettuce',1);
  board[14]=game.item('battery','starter');
@@ -10,7 +10,7 @@ function fixture({mode='steward',charge=120,connected=false,deferClose=false}={}
  if(connected){for(const [i,t,v] of [[9,'tank','goldfish'],[10,'pipe','copper'],[18,'filter','clay'],[30,'tank','goldfish'],[31,'pipe','copper'],[38,'bed','lettuce'],[39,'filter','clay']])board[i]=game.item(t,v);}
  const farm={...sim.fresh(),hour:18,charge,seedBank:{basil:1},achieved:{loop:false,harvest:false,night:false}};
  const disk=new Map([
-  ['sunwell-workshop-1',JSON.stringify({mode,habitats:{creative:'mountain',steward:'mountain'}})],
+  ['sunwell-workshop-1',JSON.stringify({mode,advanceHours,habitats:{creative:'mountain',steward:'mountain'}})],
   ['sunwell-workshop-1-farm',JSON.stringify({board,farm})],
   ['sunwell-sandbox-1',JSON.stringify(board)]
  ]);
@@ -219,4 +219,16 @@ test('explicit Remove stays immediate but reports lost crop, stored energy and c
  assert.match(creative.nodes.get('notice').textContent,/circulation stopped.*Undo/);
  creative.api.undo();
  assert.equal(creative.api.snapshot().board[13].t,'solar');
+});
+
+test('solar replacement forecasts charging on a battery-only greenhouse before plumbing is built',()=>{
+ const {api,modal,nodes,writes}=fixture({advanceHours:24});
+ const before=structuredClone(api.snapshot());
+ api.arm('pipe','copper');api.click(13);
+ assert.equal(modal.open,true);
+ assert.match(nodes.get('replacement-detail').textContent,/Next 24 hours: no filtered return loop · 280 → 120 Wh left in storage/);
+ assert.deepEqual(api.snapshot(),before);
+ assert.equal(writes.length,0);
+ modal.choose('cancel');
+ assert.deepEqual(api.snapshot(),before);
 });
