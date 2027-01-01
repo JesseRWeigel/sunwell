@@ -35,7 +35,7 @@ function workshop(mode='creative', prior=null, hasSave=true, initialBoard=Array(
  guide.initialize({hasSave,isValidLayout:a=>Array.isArray(a)&&a.length===40&&a.every(o=>o===null||['tank','pipe','filter','bed','solar','battery','lamp'].includes(o.t)),isCreative:()=>mode==='creative',reset:(snapshot,options)=>{events.push(['reset',options]);if(failReset)return false;resets.push({mode,snapshot});return true},choose(){}});
  const render=(board=initialBoard)=>guide.render({board,powered:false,wet:new Set(),tool:'inspect'});
  render();
- return {node,guide,events,entries,cameraTargets,tabEntries:()=>tabEntries().map(tile=>+tile.dataset.tile),failReset(value){failReset=value},active:()=>active,classes,resets,render,saved:()=>saved,failWrites(value){failWrites=value},setMode(value){mode=value}};
+ return {node,guide,events,entries,cameraTargets,tabEntries:()=>tabEntries().map(tile=>+tile.dataset.tile),failReset(value){failReset=value},active:()=>active,classes,resets,render,saved:()=>saved,failWrites(value){failWrites=value},externalWrite(value){saved=value===null?null:JSON.stringify(value)},setMode(value){mode=value}};
 }
 test('dismissal clears the pending tutorial action as well as its panel',()=>{
  const w=workshop();
@@ -265,4 +265,35 @@ test('guide tracks the active placement for the camera and releases it on skip o
  board[13]={t:'solar',g:0};
  finished.guide.render({board,powered:true,wet:new Set([9,10,18,17]),tool:'solar'});
  assert.equal(finished.cameraTargets.at(-1),null);
+});
+
+
+test('a stale guide confirmation cannot replace a newer recovery copy',()=>{
+ const w=workshop();
+ const original=recoveryBoard();
+ w.render(original);
+ w.node('help').onclick();
+ const newer=Array(40).fill(null);newer[8]={t:'solar',v:'glass',g:0};
+ w.externalWrite({active:true,previous:newer});
+ w.node('lessonNext').onclick();
+ assert.deepEqual(w.resets,[]);
+ assert.deepEqual(JSON.parse(w.saved()),{active:true,previous:newer});
+ assert.match(w.node('lessonText').textContent,/another tab/i);
+ assert.match(w.node('lessonText').textContent,/reload/i);
+});
+
+test('an old tab cannot restore or clear a recovery copy changed by another tab',()=>{
+ const old=recoveryBoard(), newer=Array(40).fill(null);
+ newer[7]={t:'pipe',v:'copper',g:0};
+ const w=workshop('creative',{active:false,previous:old});
+ w.node('help').onclick();
+ w.externalWrite({active:true,previous:newer});
+ w.node('lessonNext').onclick();
+ assert.deepEqual(w.resets,[]);
+ assert.deepEqual(JSON.parse(w.saved()),{active:true,previous:newer});
+ assert.match(w.node('lessonText').textContent,/another tab/i);
+ const active=workshop('creative',{active:true,previous:old});
+ active.externalWrite({active:false,previous:newer});
+ active.node('lessonSkip').onclick();
+ assert.deepEqual(JSON.parse(active.saved()),{active:false,previous:newer});
 });

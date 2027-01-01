@@ -558,6 +558,42 @@ async function main() {
     await until(async()=>evaluate(`document.querySelector('.game-title .over')?.textContent==='MOUNTAIN GLASSHOUSE' && document.querySelector('#scene [data-tile="37"]')?.getAttribute('aria-label')?.includes('Salvaged silicon') && document.querySelector('${retrySelector}')?.parentElement.hidden===true`),'newer layout and habitat after reload');
     assert.equal(await evaluate(`document.querySelector('${retrySelector}').parentElement.hidden`),true);
     console.log('Sunwell actual Chrome stale habitat Undo and Retry preserve both the newer layout and habitat.');
+    // The guide recovery copy has its own storage key, independent of the
+    // layout. A stale confirmation must not overwrite a newer tab's copy.
+    await click('#help');
+    await lesson('Try a guided build?');
+    const latestGuide=await evaluate(`(()=>{
+      const previous=Array(40).fill(null);previous[8]={t:'solar',v:'glass',g:0};
+      const record={active:false,previous};localStorage.setItem('sunwell-guide-1',JSON.stringify(record));return record;
+    })()`);
+    const savedGuide=()=>evaluate(`JSON.parse(localStorage.getItem('sunwell-guide-1'))`);
+    await click('#lessonNext');
+    await lesson('Could not save a recovery copy');
+    assert.match(await evaluate(`document.getElementById('lessonText').textContent`),/Another tab changed.*Reload/);
+    assert.deepEqual(await savedGuide(),latestGuide);
+    assert.deepEqual(await savedCreative(),newestLayout);
+    await click('#lessonSkip');
+    await call('Page.reload');
+    await until(async()=>evaluate(`document.querySelector('#help')?.getAttribute('aria-label')==='Return to earlier greenhouse' && document.querySelector('#scene [data-tile="37"]')?.getAttribute('aria-label')?.includes('Salvaged silicon')`),'newer guide copy after reload');
+    await click('#help');
+    await lesson('Return to your earlier greenhouse?');
+    const finalGuide=await evaluate(`(()=>{
+      const record=JSON.parse(localStorage.getItem('sunwell-guide-1'));
+      record.previous[7]={t:'pipe',v:'copper',g:0};localStorage.setItem('sunwell-guide-1',JSON.stringify(record));return record;
+    })()`);
+    await click('#lessonNext');
+    await lesson('Could not restore your greenhouse');
+    assert.match(await evaluate(`document.getElementById('lessonText').textContent`),/Another tab changed.*Reload/);
+    assert.deepEqual(await savedCreative(),newestLayout);
+    assert.deepEqual(await savedGuide(),finalGuide);
+    await click('#lessonSkip');
+    await call('Page.reload');
+    await until(async()=>evaluate(`document.querySelector('#help')?.getAttribute('aria-label')==='Return to earlier greenhouse' && document.querySelector('#scene [data-tile="37"]')?.getAttribute('aria-label')?.includes('Salvaged silicon')`),'latest guide copy after reload');
+    await click('#help');await click('#lessonNext');
+    await until(async()=>evaluate(`document.getElementById('tutorial').hidden===true`),'restore current guide backup');
+    assert.deepEqual(await savedCreative(),finalGuide.previous);
+    assert.deepEqual(await savedGuide(),{active:false,previous:null});
+    console.log('Sunwell actual Chrome stale guide start/restore preserves newer recovery copy and reload restores it.');
     // Exercise the real music toggle using simulated media promises, without
     // playback: a slow first source must not leave the control silently enabled.
     await evaluate(`(()=>{
