@@ -331,6 +331,26 @@ async function main() {
     assert.equal(await evaluate(`JSON.parse(localStorage.getItem('sunwell-workshop-1')).habitats.steward`),'mountain');
     assert.equal(await evaluate(`JSON.parse(localStorage.getItem('sunwell-workshop-1-farm')).board[17].g`),0);
     console.log('Sunwell actual Chrome habitat forecasts, move, grow, and Undo passed.');
+    // A player can charge a battery before building the filtered return
+    // loop. Removing/replacing their only panel must preview lost charging.
+    const storageFixture=await evaluate(`(()=>{
+      const board=Array(40).fill(null);
+      for(const [i,t,v] of [[13,'solar','silicon'],[14,'battery','starter']])board[i]={t,v,g:0};
+      localStorage.setItem('sunwell-workshop-1',JSON.stringify({mode:'steward',advanceHours:24}));
+      const payload=JSON.stringify({board,farm:{hour:18,day:1,charge:120,nightHours:0,achieved:{},journal:{},seedBank:{}}});
+      localStorage.setItem('sunwell-workshop-1-farm',payload);return payload;
+    })()`);
+    await call('Page.reload');
+    await until(async()=>evaluate(`document.querySelector('#farm-clock')?.textContent.includes('18:00') && document.querySelector('#scene [data-tile="13"]')?.getAttribute('aria-label')?.includes('Salvaged silicon')`),'storage-only fixture');
+    await click('#scene [data-tile="13"]');
+    assert.match(await evaluate(`document.querySelector('#observe .inspect-stats').textContent`),/Next 24 hours: no filtered return loop · 280 → 120 Wh left in storage if removed/);
+    await click('#palette [data-tool="pipe"]');
+    await click('#field-cards .part-card:first-child button');
+    await click('#scene [data-tile="13"]');
+    assert.match(await evaluate(`document.getElementById('replacement-detail').textContent`),/Next 24 hours: no filtered return loop · 280 → 120 Wh left in storage/);
+    await click('#replacement-dialog [value="cancel"]');
+    assert.equal(await evaluate(`localStorage.getItem('sunwell-workshop-1-farm')`),storageFixture);
+    console.log('Sunwell actual Chrome storage-only removal/replacement previews passed without saving.');
     // Thirty powered daylight hours at 8/12 filtration produce exactly a
     // mature lettuce crop. The old arithmetic stalled at 99% for an hour.
     await evaluate(`(()=>{

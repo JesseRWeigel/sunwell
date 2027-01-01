@@ -99,3 +99,18 @@ test('one-hour and day-long crop inspection forecasts use the selected interval'
  assert.match(inspect(14,24),/Next 24 hours: 15 → 12 hours of circulation/);
  assert.deepEqual({board,farm},before);
 });
+
+test('power inspector forecasts charge lost by removing solar before plumbing is built',()=>{
+ const vm=require('node:vm'), fn=source.slice(source.indexOf('function detail(){'),source.indexOf('function refresh(){'));
+ const board=Array(40).fill(null);board[13]=game.item('solar','silicon');board[14]=game.item('battery','starter');
+ const farm={...sim.fresh(),hour:18,charge:120},before=structuredClone({board,farm});
+ let lines;
+ const box={querySelectorAll:()=>[],append(){}};
+ vm.runInNewContext(fn+'\ndetail()',{
+  $:()=>box,board,farm,mode:'steward',selected:13,habitats:{steward:'mountain'},sim,loops:game.loops,energy:game.energy,
+  advanceHours:24,watery:o=>false,renderInspectShortcut(){},cropStatus:game.cropStatus,
+  data:{solar:{silicon:['Salvaged silicon','']}},listStats:info=>{lines=Array.from(info);return {};},document:{createElement:()=>({})}
+ });
+ assert.match(lines.join(' '),/Next 24 hours: no filtered return loop · 280 → 120 Wh left in storage/);
+ assert.deepEqual({board,farm},before);
+});
