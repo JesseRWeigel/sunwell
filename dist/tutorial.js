@@ -25,9 +25,26 @@ if(typeof document !== 'undefined') (() => {
   const guideKey = 'sunwell-guide-1';
   let api, last, step = -1, active = false, confirming = false, doneHint = false, previous = null, chosen = null;
 
-  function read() { try { return JSON.parse(localStorage.getItem(guideKey)); } catch { return null; } }
+  // A guide's recovery copy is separate from the working layout. A stale
+  // tab must not replace or clear a newer recovery copy, even if its own
+  // layout write would be rejected by the workbench's conflict guard.
+  let guideBaseline;
+  function read() {
+    try { guideBaseline=localStorage.getItem(guideKey); return JSON.parse(guideBaseline); }
+    catch { return null; }
+  }
+  function guideConflict() {
+    try { return localStorage.getItem(guideKey)!==guideBaseline; }
+    catch { return false; }
+  }
   function remember(nextActive=active, nextPrevious=previous) {
-    try { localStorage.setItem(guideKey,JSON.stringify({active:nextActive,previous:nextPrevious})); }
+    try {
+      const current=localStorage.getItem(guideKey);
+      if(current!==guideBaseline) return false;
+      const encoded=JSON.stringify({active:nextActive,previous:nextPrevious});
+      localStorage.setItem(guideKey,encoded);
+      guideBaseline=encoded;
+    }
     catch { return false; }
     return true;
   }
@@ -136,7 +153,7 @@ if(typeof document !== 'undefined') (() => {
         if(confirming) {
           if(previous) {
             if(!restore()) {
-              display('Could not restore your greenhouse', 'This greenhouse is unchanged and your earlier recovery copy is still available. Retry when browser storage is available, or stay here.', 'FIELD GUIDE', 'Retry returning to earlier greenhouse', 'Stay here');
+              display('Could not restore your greenhouse', guideConflict()?'Another tab changed the guide recovery copy. This greenhouse is unchanged. Reload to see the latest saved guide, or stay here.':'This greenhouse is unchanged and your earlier recovery copy is still available. Retry when browser storage is available, or stay here.', 'FIELD GUIDE', 'Retry returning to earlier greenhouse', 'Stay here');
               get('lessonSkip').focus();
               return;
             }
@@ -144,7 +161,7 @@ if(typeof document !== 'undefined') (() => {
             get('help').focus();
           } else {
             if(!begin(true)) {
-              display('Could not save a recovery copy', 'Your greenhouse is unchanged. Retry when browser storage is available, or stay here.', 'FIELD GUIDE', 'Retry starting guide', 'Stay here');
+              display('Could not save a recovery copy', guideConflict()?'Another tab changed the guide recovery copy. Your greenhouse is unchanged. Reload to see the latest saved guide, or stay here.':'Your greenhouse is unchanged. Retry when browser storage is available, or stay here.', 'FIELD GUIDE', 'Retry starting guide', 'Stay here');
               get('lessonSkip').focus();
               return;
             }
