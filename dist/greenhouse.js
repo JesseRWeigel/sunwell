@@ -844,6 +844,15 @@ function detail(){renderInspectShortcut();const o=board[selected];const box=$('o
    const after=sim.overnightOutlook(without,water,farm,habitat);
    info.push((before.current?'Until dawn: ':'Tonight: ')+before.powered+' → '+after.powered+' of '+before.hours+' hours of circulation · '+before.dawnCharge+' → '+after.dawnCharge+' Wh left at dawn.');
   }
+ }else if(mode==='creative'&&o.t==='solar'){
+  // Creative panels share power; losing one can slow a crop without stopping
+  // its circulation. Compare the same next-click growth used by the game.
+  const habitat=habitats.creative,without=board.slice();without[selected]=null;
+  const beforePower=energy(board),afterPower=energy(without),water=loops(board,habitat);
+  const original=mature(board,habitat,water),projected=mature(without,habitat,water);
+  const slower=board.filter((part,i)=>part?.t==='bed'&&projected[i].g<original[i].g).length;
+  info.push('Removing this panel: '+beforePower+' → '+afterPower+' solar power units'+(!afterPower&&water.wet.size?'; circulation stops until solar is added.':'.'));
+  if(board.some(part=>part?.t==='bed'))info.push('Next Let it grow if removed: '+slower+' bed'+(slower===1?' grows':'s grow')+' less.');
  }else if(mode==='creative'&&watery(o)){
   const connected=loops(board,habitats.creative).wet.has(selected),powered=energy(board)>0;
   info.push(!connected?'Not part of a filtered return loop.':powered?'Water is circulating through this part.':'Return loop connected. Add solar to circulate water.');

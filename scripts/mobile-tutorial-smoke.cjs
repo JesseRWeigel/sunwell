@@ -616,6 +616,18 @@ async function main() {
     await click('#undo');
     assert.deepEqual(await savedCreative(),creativeFixture);
     console.log('Sunwell actual Chrome Creative replacement forecast, cancel, confirm and Undo passed.');
+    await click('#palette [data-tool="inspect"]');
+    await click('#scene [data-tile="13"]');
+    const solarRemoval=await evaluate(`document.querySelector('#observe .inspect-stats').textContent`);
+    assert.match(solarRemoval,/Removing this panel: 2 → 0 solar power units.*circulation stops/);
+    assert.match(solarRemoval,/Next Let it grow if removed: 1 bed grows less/);
+    assert.deepEqual(await savedCreative(),creativeFixture);
+    await click('#palette [data-tool="erase"]');
+    await click('#scene [data-tile="13"]');
+    assert.match(await evaluate(`document.querySelector('#creative-next').textContent`),/No crops grow.*Add solar/);
+    await click('#undo');
+    assert.deepEqual(await savedCreative(),creativeFixture);
+    console.log('Sunwell actual Chrome solar removal inspector predicts stopped circulation and Undo restores it.');
     // Exercise the real music toggle using simulated media promises, without
     // playback: a slow first source must not leave the control silently enabled.
     await evaluate(`(()=>{
