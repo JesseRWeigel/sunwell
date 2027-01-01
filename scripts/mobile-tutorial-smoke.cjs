@@ -696,6 +696,45 @@ async function main() {
     assert.equal(await evaluate(`document.getElementById('music').getAttribute('aria-pressed')`),'false');
     console.log('Sunwell actual Chrome music toggle startup recovery passed (simulated playback).');
 
+    // Native play() can resolve just before buffering stalls a crossfade.
+    // Simulate only media time/progress and the deadline, not the player.
+    await evaluate(`(()=>{
+      window.sunwellMediaAttempts=[];
+      window.sunwellClock=Date.now();
+      Date.now=()=>window.sunwellClock;
+      HTMLMediaElement.prototype.play=function(){
+        window.sunwellMediaAttempts.push(this.getAttribute('src'));
+        return Promise.resolve();
+      };
+      for(const deck of [document.getElementById('score'),document.getElementById('score-next')]){
+        Object.defineProperty(deck,'currentTime',{value:0,writable:true,configurable:true});
+        Object.defineProperty(deck,'duration',{value:30,configurable:true});
+        Object.defineProperty(deck,'ended',{value:false,writable:true,configurable:true});
+      }
+    })()`);
+    await click('#music');
+    await until(async()=>evaluate(`window.sunwellMediaAttempts.length===1`),'music resumed');
+    await evaluate(`(()=>{
+      const a=document.getElementById('score');a.currentTime=27;
+      a.dispatchEvent(new Event('timeupdate'));
+    })()`);
+    await until(async()=>evaluate(`window.sunwellMediaAttempts.length===2`),'crossfade requested');
+    await evaluate(`(()=>{
+      const a=document.getElementById('score'),b=document.getElementById('score-next');
+      a.currentTime=30;a.ended=true;
+      b.currentTime=.5;b.dispatchEvent(new Event('timeupdate'));
+      window.sunwellClock+=5000;b.currentTime=1;b.dispatchEvent(new Event('timeupdate'));
+      window.sunwellClock+=5999;b.dispatchEvent(new Event('timeupdate'));
+    })()`);
+    assert.equal(await evaluate(`window.sunwellMediaAttempts.length`),2);
+    await evaluate(`window.sunwellClock+=1;document.getElementById('score-next').dispatchEvent(new Event('timeupdate'))`);
+    await until(async()=>evaluate(`window.sunwellMediaAttempts.length===3`),'stalled crossfade replaced');
+    assert.notEqual(await evaluate(`window.sunwellMediaAttempts[2]`),await evaluate(`window.sunwellMediaAttempts[1]`));
+    await click('#music');
+    assert.equal(await evaluate(`document.getElementById('music').getAttribute('aria-pressed')`),'false');
+    console.log('Sunwell actual Chrome replaces a stalled crossfade after its last playback progress (simulated media).');
+
+
 
 
 
