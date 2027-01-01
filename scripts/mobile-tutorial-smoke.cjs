@@ -594,6 +594,28 @@ async function main() {
     assert.deepEqual(await savedCreative(),finalGuide.previous);
     assert.deepEqual(await savedGuide(),{active:false,previous:null});
     console.log('Sunwell actual Chrome stale guide start/restore preserves newer recovery copy and reload restores it.');
+    // Creative has no farm clock, but a replacement can still strand
+    // existing crops or remove their only source of solar power.
+    const creativeFixture=await evaluate(`(()=>{
+      const board=Array(40).fill(null);
+      for(const [i,t,v] of [[9,'tank','goldfish'],[10,'pipe','copper'],[17,'bed','lettuce'],[18,'filter','clay'],[13,'solar','silicon']])board[i]={t,v,g:0};
+      localStorage.setItem('sunwell-sandbox-1',JSON.stringify(board));return board;
+    })()`);
+    await call('Page.reload');
+    await until(async()=>evaluate(`document.querySelector('#creative-next')?.textContent.includes('1 bed grows') && document.querySelector('#scene [data-tile="13"]')?.getAttribute('aria-label')?.includes('Salvaged silicon')`),'Creative replacement fixture');
+    await click('#palette [data-tool="pipe"]');
+    await click('#field-cards .part-card:first-child button');
+    await click('#scene [data-tile="13"]');
+    const creativeReplacement=await until(async()=>evaluate(`document.getElementById('replacement-dialog').open && document.getElementById('replacement-detail').textContent`),'Creative replacement forecast');
+    assert.match(creativeReplacement,/Next Let it grow: 1 bed grows before · 0 beds grow after.*Add solar to resume circulation/);
+    assert.deepEqual(await savedCreative(),creativeFixture);
+    await click('#replacement-dialog [value="cancel"]');
+    assert.deepEqual(await savedCreative(),creativeFixture);
+    await click('#scene [data-tile="13"]');await click('#replacement-confirm');
+    assert.match(await evaluate(`document.querySelector('#creative-next').textContent`),/No crops grow.*Add solar/);
+    await click('#undo');
+    assert.deepEqual(await savedCreative(),creativeFixture);
+    console.log('Sunwell actual Chrome Creative replacement forecast, cancel, confirm and Undo passed.');
     // Exercise the real music toggle using simulated media promises, without
     // playback: a slow first source must not leave the control silently enabled.
     await evaluate(`(()=>{

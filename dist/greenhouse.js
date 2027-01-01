@@ -1075,6 +1075,20 @@ function requestReplacement(i,old,next,nextFarm,seeds,msg,keyboard,hadTileFocus)
    detail+=' Next '+advanceHours+(advanceHours===1?' hour':' hours')+': '+(advanceHours-original.stalled)+' → '+(advanceHours-projected.stalled)+' hours of circulation · '+Math.round(original.next.charge)+' → '+Math.round(projected.next.charge)+' Wh left in storage.';
   }
  }
+ if(mode==='creative'){
+  // A replacement can strand existing crops or remove their last solar
+  // source. Use Creative's actual click forecast rather than the hourly
+  // Stewardship model, and do not count the crop being replaced as stranded.
+  const beforeWater=loops(board,previousHabitat),afterWater=loops(next,previousHabitat);
+  const connected=board.filter((part,pos)=>pos!==i&&part?.t==='bed'&&beforeWater.wet.has(pos)).length;
+  const lost=board.filter((part,pos)=>pos!==i&&part?.t==='bed'&&beforeWater.wet.has(pos)&&!afterWater.wet.has(pos)).length;
+  if(lost)detail+=' '+lost+' of '+connected+' existing connected beds '+(lost===1?'loses its':'lose their')+' filtered return path.';
+  const before=previewCreativeGrowth(board,previousHabitat),after=previewCreativeGrowth(next,previousHabitat);
+  const count=n=>n+' bed'+(n===1?' grows':'s grow');
+  if(board.some(part=>part?.t==='bed')||next.some(part=>part?.t==='bed'))
+   detail+=' Next Let it grow: '+count(before.growing)+' before · '+count(after.growing)+' after.';
+  if(energy(board)>0&&!energy(next)&&afterWater.wet.size)detail+=' Add solar to resume circulation.';
+ }
  if(seeds?.source==='bank')detail+=' This uses one banked seed packet.';
  $('replacement-detail').textContent=detail+' Undo restores the previous part and farm state.';
  $('replacement-confirm').textContent='Replace with '+newLabel;
