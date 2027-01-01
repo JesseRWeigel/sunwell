@@ -586,6 +586,24 @@ async function main() {
     await until(async()=>evaluate(`document.querySelector('.game-title .over')?.textContent==='MOUNTAIN GLASSHOUSE' && document.querySelector('#scene [data-tile="37"]')?.getAttribute('aria-label')?.includes('Salvaged silicon') && document.querySelector('${retrySelector}')?.parentElement.hidden===true`),'newer layout and habitat after reload');
     assert.equal(await evaluate(`document.querySelector('${retrySelector}').parentElement.hidden`),true);
     console.log('Sunwell actual Chrome stale habitat Undo and Retry preserve both the newer layout and habitat.');
+    // A tab that has not loaded the latest Creative layout must not
+    // save its older version as a recovery copy when starting the guide.
+    await click('#help');
+    await lesson('Try a guided build?');
+    const beforeGuide=await evaluate(`localStorage.getItem('sunwell-guide-1')`);
+    const newestGuideLayout=await evaluate(`(()=>{
+      const key='sunwell-sandbox-1',board=JSON.parse(localStorage.getItem(key));
+      board[36]={t:'lamp',v:'jade',g:0};localStorage.setItem(key,JSON.stringify(board));return board;
+    })()`);
+    await click('#lessonNext');
+    await lesson('Could not save a recovery copy');
+    assert.match(await evaluate(`document.getElementById('lessonText').textContent`),/Another tab saved a newer greenhouse.*Reload/);
+    assert.equal(await evaluate(`localStorage.getItem('sunwell-guide-1')`),beforeGuide);
+    assert.deepEqual(await savedCreative(),newestGuideLayout);
+    await click('#lessonSkip');
+    await call('Page.reload');
+    await until(async()=>evaluate(`document.getElementById('tutorial')?.hidden===true && document.querySelector('#scene [data-tile="36"]')?.getAttribute('aria-label')?.includes('Jade lantern')`),'newer layout after guarded guide start');
+    console.log('Sunwell actual Chrome stale guide start cannot save an outdated recovery layout.');
     // The guide recovery copy has its own storage key, independent of the
     // layout. A stale confirmation must not overwrite a newer tab's copy.
     await click('#help');
@@ -599,7 +617,7 @@ async function main() {
     await lesson('Could not save a recovery copy');
     assert.match(await evaluate(`document.getElementById('lessonText').textContent`),/Another tab changed.*Reload/);
     assert.deepEqual(await savedGuide(),latestGuide);
-    assert.deepEqual(await savedCreative(),newestLayout);
+    assert.deepEqual(await savedCreative(),newestGuideLayout);
     await click('#lessonSkip');
     await call('Page.reload');
     await until(async()=>evaluate(`document.querySelector('#help')?.getAttribute('aria-label')==='Return to earlier greenhouse' && document.querySelector('#scene [data-tile="37"]')?.getAttribute('aria-label')?.includes('Salvaged silicon')`),'newer guide copy after reload');
@@ -612,7 +630,7 @@ async function main() {
     await click('#lessonNext');
     await lesson('Could not restore your greenhouse');
     assert.match(await evaluate(`document.getElementById('lessonText').textContent`),/Another tab changed.*Reload/);
-    assert.deepEqual(await savedCreative(),newestLayout);
+    assert.deepEqual(await savedCreative(),newestGuideLayout);
     assert.deepEqual(await savedGuide(),finalGuide);
     await click('#lessonSkip');
     await call('Page.reload');
