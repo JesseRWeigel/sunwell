@@ -1244,7 +1244,7 @@ setInterval(()=>{const now=performance.now(),dt=Math.min(1000,now-last);last=now
 },240);
 palette();toolUI();
 window.sunwellTutorial?.initialize({
- hasSave,isValidLayout:valid,isCreative:()=>mode==='creative',hasLayoutConflict:()=>layoutConflict(storeKey),
+ hasSave,isValidLayout:valid,isCreative:()=>mode==='creative',hasLayoutConflict:()=>layoutConflict(storeKey),refreshWorkbench:fieldStatus,
  reset(snapshot,{requireSave=false}={}){
   if(mode!=='creative'||(requireSave&&!valid(snapshot)))return false;
   const next=valid(snapshot)?snapshot.slice():Array(W*H).fill(null);
