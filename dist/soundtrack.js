@@ -79,7 +79,8 @@ function createSoundtrack({media,button,habitat='mountain',report=()=>{},fadeSec
   const transition={next,start:null,length:fadeSeconds,outgoing:active.el.volume,deadline:Date.now()+6000,skipped};fade=transition;opening=null;
   Promise.resolve(next.el.play()).then(()=>{
    if(id!==generation||fade!==transition)return;
-   transition.start=next.el.currentTime;
+   transition.start=transition.lastTime=next.el.currentTime;
+   transition.deadline=Date.now()+6000;
    const left=active.el.duration-active.el.currentTime;
    if(!active.el.ended&&Number.isFinite(left)&&left>0)transition.length=Math.min(fadeSeconds,Math.max(.5,left));
    tick();
@@ -110,8 +111,13 @@ function createSoundtrack({media,button,habitat='mountain',report=()=>{},fadeSec
    return;
   }
   if(fade){
-   if(fade.start===null){
-    if(Date.now()<fade.deadline)return;
+   // Resolved play() does not guarantee the playback clock keeps moving.
+   // Reset the deadline only on actual incoming media progress.
+   if(fade.start!==null&&fade.next.el.currentTime>fade.lastTime){
+    fade.lastTime=fade.next.el.currentTime;
+    fade.deadline=Date.now()+6000;
+   }
+   if(Date.now()>=fade.deadline){
     const {next,skipped}=fade;
     fade=null;
     skipped.add(next.track.src);
@@ -123,6 +129,7 @@ function createSoundtrack({media,button,habitat='mountain',report=()=>{},fadeSec
     advance(skipped);
     return;
    }
+   if(fade.start===null)return;
    const part=Math.min(1,Math.max(0,(fade.next.el.currentTime-fade.start)/fade.length));
    active.el.volume=fade.outgoing*(1-part);
    fade.next.el.volume=volume*part;

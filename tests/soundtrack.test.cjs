@@ -281,3 +281,26 @@ test('if all initial playback requests stall, the music button returns to muted'
   assert.ok(media.every(el=>el.paused));
   assert.match(notices[0],/could not play/i);
 });
+
+test('a resolved crossfade that stops advancing recovers within six seconds of its last playback progress',async t=>{
+ t.mock.timers.enable({apis:['setInterval','Date']});
+ const {media,button,notices}=setup(t);
+ const [outgoing,next]=media;
+ button.click();await flush();
+ outgoing.time(27);await flush();
+ assert.equal(next.src,playlists.mountain[1]);
+ next.time(.5);
+ outgoing.time(30);outgoing.ended=true;outgoing.paused=true;
+ t.mock.timers.tick(5000);
+ next.time(1);
+ t.mock.timers.tick(5999);
+ assert.equal(next.src,playlists.mountain[1]);
+ t.mock.timers.tick(1);await flush();
+ assert.equal(next.src,playlists.mountain[2]);
+ assert.equal(next.paused,false);
+ next.time(3);
+ assert.equal(next.volume,.63);
+ assert.equal(outgoing.paused,true);
+ assert.equal(button.attrs['aria-pressed'],'true');
+ assert.deepEqual(notices,[]);
+});
