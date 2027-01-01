@@ -152,6 +152,8 @@ async function main() {
     await touch('#grow'); await lesson('The loop is alive');
     await touch('#lessonNext');
     await until(async()=> (await state()).hidden===true,'guide hidden');
+    assert.equal(await evaluate(`document.querySelector('#creative-next').hidden`),false,'finishing the guide immediately restores the normal growth forecast');
+    assert.equal(await evaluate(`document.querySelector('#grow').getAttribute('aria-describedby')`),'creative-next');
     console.log('Sunwell actual Chrome mobile touch smoke passed: 390→1100→390, east crop, solar tap, guide completion.');
     // The direct tools previously left focus and scroll at the mobile palette.
     // Real touch input should return to a visible board tile in both cases.

@@ -98,6 +98,8 @@ if(typeof document !== 'undefined') (() => {
     get('variant').disabled=false;
     get('palette').querySelectorAll('button').forEach(b=>b.disabled=false);
     api.choose('inspect');
+    // HUD gating depends on the guided class, so its prior render is stale.
+    api.refreshWorkbench();
     remember();
   }
   function begin(keep) {

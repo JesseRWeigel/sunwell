@@ -6,7 +6,7 @@ const source=readFileSync(require.resolve('../dist/tutorial.js'),'utf8');
 
 function workshop(mode='creative', prior=null, hasSave=true, initialBoard=Array(40).fill(null)){
  const elements=new Map(), classes=new Set(), resets=[],events=[],cameraTargets=[];
- let active;
+ let active; const workbenchRefreshes=[];
  const node=id=>{
   if(!elements.has(id))elements.set(id,{
    hidden:true,querySelectorAll:()=>[],querySelector:()=>null,setAttribute(){},removeAttribute(){},focus(){active=this;},
@@ -32,10 +32,10 @@ function workshop(mode='creative', prior=null, hasSave=true, initialBoard=Array(
   window:{sunwellTerraceView:{followGuide:i=>cameraTargets.push(i)}},CustomEvent:class{constructor(_,options){this.detail=options.detail;}},localStorage:{getItem:()=>saved,setItem:(_,value)=>{const record=JSON.parse(value);if(failWrites===true||(typeof failWrites==='function'&&failWrites(record)))throw new Error('QuotaExceededError');events.push(['guide',record]);saved=value}},
  });
  const guide=window.sunwellTutorial;
- guide.initialize({hasSave,isValidLayout:a=>Array.isArray(a)&&a.length===40&&a.every(o=>o===null||['tank','pipe','filter','bed','solar','battery','lamp'].includes(o.t)),isCreative:()=>mode==='creative',hasLayoutConflict:()=>layoutConflict,reset:(snapshot,options)=>{events.push(['reset',options]);if(failReset)return false;resets.push({mode,snapshot});return true},choose(){}});
+ guide.initialize({hasSave,isValidLayout:a=>Array.isArray(a)&&a.length===40&&a.every(o=>o===null||['tank','pipe','filter','bed','solar','battery','lamp'].includes(o.t)),isCreative:()=>mode==='creative',hasLayoutConflict:()=>layoutConflict,reset:(snapshot,options)=>{events.push(['reset',options]);if(failReset)return false;resets.push({mode,snapshot});return true},choose(){},refreshWorkbench(){workbenchRefreshes.push(classes.has('guided'))}});
  const render=(board=initialBoard)=>guide.render({board,powered:false,wet:new Set(),tool:'inspect'});
  render();
- return {node,guide,events,entries,cameraTargets,tabEntries:()=>tabEntries().map(tile=>+tile.dataset.tile),failReset(value){failReset=value},setLayoutConflict(value){layoutConflict=value},active:()=>active,classes,resets,render,saved:()=>saved,failWrites(value){failWrites=value},externalWrite(value){saved=value===null?null:JSON.stringify(value)},setMode(value){mode=value}};
+ return {node,guide,events,entries,cameraTargets,workbenchRefreshes,tabEntries:()=>tabEntries().map(tile=>+tile.dataset.tile),failReset(value){failReset=value},setLayoutConflict(value){layoutConflict=value},active:()=>active,classes,resets,render,saved:()=>saved,failWrites(value){failWrites=value},externalWrite(value){saved=value===null?null:JSON.stringify(value)},setMode(value){mode=value}};
 }
 test('dismissal clears the pending tutorial action as well as its panel',()=>{
  const w=workshop();
@@ -310,4 +310,17 @@ test('a stale working layout cannot become the guide recovery copy or change exi
   assert.equal(w.saved(),before);
   assert.match(w.node('lessonText').textContent,/Another tab saved a newer greenhouse.*Reload/);
  }
+});
+
+test('leaving the guide immediately refreshes the regular workbench outside guided mode',()=>{
+ const w=workshop('creative',{active:true});
+ assert.equal(w.classes.has('guided'),true);
+ w.node('lessonSkip').onclick();
+ assert.deepEqual(w.workbenchRefreshes,[false]);
+ const completed=workshop('creative',{active:true});
+ const board=Array(40).fill(null);
+ for(const [tile,t] of [[9,'tank'],[10,'pipe'],[18,'filter'],[17,'bed'],[13,'solar']])board[tile]={t,g:.5};
+ completed.guide.render({board,powered:true,wet:new Set([9,10,18,17]),tool:'solar'});
+ completed.node('lessonNext').onclick();
+ assert.deepEqual(completed.workbenchRefreshes,[false]);
 });
