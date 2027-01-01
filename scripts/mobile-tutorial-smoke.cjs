@@ -555,7 +555,7 @@ async function main() {
     assert.equal(await evaluate(`JSON.parse(localStorage.getItem('sunwell-workshop-1')).habitats.creative`),'mountain');
     assert.deepEqual(await savedCreative(),newestLayout);
     await call('Page.reload');
-    await until(async()=>evaluate(`document.querySelector('.game-title .over')?.textContent==='MOUNTAIN GLASSHOUSE'`),'newer habitat after reload');
+    await until(async()=>evaluate(`document.querySelector('.game-title .over')?.textContent==='MOUNTAIN GLASSHOUSE' && document.querySelector('#scene [data-tile="37"]')?.getAttribute('aria-label')?.includes('Salvaged silicon') && document.querySelector('${retrySelector}')?.parentElement.hidden===true`),'newer layout and habitat after reload');
     assert.equal(await evaluate(`document.querySelector('${retrySelector}').parentElement.hidden`),true);
     console.log('Sunwell actual Chrome stale habitat Undo and Retry preserve both the newer layout and habitat.');
     // Exercise the real music toggle using simulated media promises, without
