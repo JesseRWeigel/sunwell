@@ -2,13 +2,13 @@ const test=require('node:test'),assert=require('node:assert/strict'),fs=require(
 const sim=require('../dist/systems.js'),game=require('../dist/greenhouse.js');
 const source=fs.readFileSync(require.resolve('../dist/greenhouse.js'),'utf8');
 
-function fixture({mode='steward',charge=120,connected=false,deferClose=false,advanceHours=6}={}){
+function fixture({mode='steward',charge=120,connected=false,deferClose=false,advanceHours=6,hour=18,achieved={loop:false,harvest:false,night:false}}={}){
  const board=Array(40).fill(null);
  board[17]=game.item('bed','lettuce',1);
  board[14]=game.item('battery','starter');
  board[13]=game.item('solar','silicon');
  if(connected){for(const [i,t,v] of [[9,'tank','goldfish'],[10,'pipe','copper'],[18,'filter','clay'],[30,'tank','goldfish'],[31,'pipe','copper'],[38,'bed','lettuce'],[39,'filter','clay']])board[i]=game.item(t,v);}
- const farm={...sim.fresh(),hour:18,charge,seedBank:{basil:1},achieved:{loop:false,harvest:false,night:false}};
+ const farm={...sim.fresh(),hour,charge,seedBank:{basil:1},achieved};
  const disk=new Map([
   ['sunwell-workshop-1',JSON.stringify({mode,advanceHours,habitats:{creative:'mountain',steward:'mountain'}})],
   ['sunwell-workshop-1-farm',JSON.stringify({board,farm})],
@@ -231,4 +231,46 @@ test('solar replacement forecasts charging on a battery-only greenhouse before p
  assert.equal(writes.length,0);
  modal.choose('cancel');
  assert.deepEqual(api.snapshot(),before);
+});
+
+test('Stewardship replacement warns about growth loss even when every loop remains powered',()=>{
+ const {api,modal,nodes,writes}=fixture({connected:true,hour:8,achieved:{loop:true,harvest:true,night:true}});
+ const before=structuredClone(api.snapshot());
+ api.arm('tank','tilapia');api.click(30);
+ const candidate=before.board.slice();candidate[30]=game.item('tank','tilapia');
+ const original=sim.advance(before.board,game.loops(before.board),before.farm,'mountain',6);
+ const projected=sim.advance(candidate,game.loops(candidate),before.farm,'mountain',6);
+ assert.equal(original.stalled,0);assert.equal(projected.stalled,0);
+ assert.ok(projected.layout[38].g<original.layout[38].g);
+ assert.match(nodes.get('replacement-detail').textContent,/Next 6 hours: 6 → 6 hours of circulation/);
+ assert.match(nodes.get('replacement-detail').textContent,/Existing crops: 1 bed grows less/);
+ assert.deepEqual(api.snapshot(),before);assert.equal(writes.length,0);
+ modal.choose('replace');
+ assert.equal(api.snapshot().board[38].g,before.board[38].g);
+ api.undo();assert.deepEqual(api.snapshot().board,before.board);
+});
+
+test('Creative replacement warns about slower or faster growth with unchanged supplied-bed count',()=>{
+ const {api,modal,nodes,writes}=fixture({mode:'creative',connected:true});
+ const before=structuredClone(api.snapshot());
+ api.arm('solar','glass');api.click(13);
+ assert.match(nodes.get('replacement-detail').textContent,/1 bed grows before · 1 bed grows after/);
+ assert.match(nodes.get('replacement-detail').textContent,/Existing crops: 1 bed grows less/);
+ assert.deepEqual(api.snapshot(),before);assert.equal(writes.length,0);
+ modal.choose('replace');
+ api.arm('solar','silicon');api.click(13);
+ assert.match(nodes.get('replacement-detail').textContent,/Existing crops: 1 bed grows more/);
+ modal.choose('cancel');
+ api.undo();assert.deepEqual(api.snapshot().board,before.board);
+});
+
+test('growth comparison excludes the replaced crop itself and omits unchanged growth',()=>{
+ const {api,modal,nodes}=fixture({mode:'creative',connected:true});
+ const detail=()=>nodes.get('replacement-detail').textContent;
+ api.arm('pipe','blue');api.click(31);
+ assert.doesNotMatch(detail(),/Existing crops:/);
+ modal.choose('cancel');
+ api.arm('bed','basil');api.click(38);
+ assert.match(detail(),/existing crop/i);
+ assert.doesNotMatch(detail(),/Existing crops:/);
 });
