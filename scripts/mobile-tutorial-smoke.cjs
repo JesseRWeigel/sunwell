@@ -770,6 +770,28 @@ async function main() {
     await click('#music');
     assert.equal(await evaluate(`document.getElementById('music').getAttribute('aria-pressed')`),'false');
     console.log('Sunwell actual Chrome replaces a stalled crossfade after its last playback progress (simulated media).');
+    // Reproduce a one-shot Storage read error during startup. The guide
+    // must not clear the durable Creative layout after that read recovers.
+    await evaluate(`localStorage.setItem('sunwell-guide-1',JSON.stringify({active:false,previous:null}))`);
+    const beforeStartupError=await savedCreative();
+    const beforeStartupLabel=await evaluate(`document.querySelector('#scene [data-tile="13"]')?.getAttribute('aria-label')`);
+    const {identifier}=await call('Page.addScriptToEvaluateOnNewDocument',{source:`(()=>{
+      const get=Storage.prototype.getItem;let failed=false;
+      Storage.prototype.getItem=function(k){
+        if(k==='sunwell-sandbox-1'&&!failed){failed=true;window.sunwellStartupReadFailed=true;throw new DOMException('temporary read error','SecurityError');}
+        return get.call(this,k);
+      };
+    })()`});
+    await call('Page.reload');
+    await until(async()=>evaluate(`window.sunwellStartupReadFailed===true && document.readyState==='complete' && document.querySelector('#scene [data-tile="0"]')!==null`),'greenhouse startup after transient read');
+    assert.deepEqual(await savedCreative(),beforeStartupError);
+    assert.equal(await evaluate(`document.body.classList.contains('guided')`),false);
+    await call('Page.removeScriptToEvaluateOnNewDocument',{identifier});
+    await call('Page.reload');
+    await until(async()=>evaluate(`!window.sunwellStartupReadFailed && document.readyState==='complete' && document.querySelector('#scene [data-tile="13"]')?.getAttribute('aria-label')===${JSON.stringify(beforeStartupLabel)}`),'saved layout restored after reload');
+    assert.deepEqual(await savedCreative(),beforeStartupError);
+    console.log('Sunwell actual Chrome preserves the stored greenhouse after a transient startup read error.');
+
 
 
 

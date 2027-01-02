@@ -267,3 +267,24 @@ test('a failed layout read never lets a blank fallback overwrite an existing gre
  assert.equal(disk.get(key),saved);
  assert.match(stale.status(),/another tab/i);
 });
+
+test('the guide never starts from a separate stale existence probe when a saved layout is loaded',()=>{
+ const src=fs.readFileSync(require.resolve('../dist/greenhouse.js'),'utf8');
+ const section=src.slice(src.indexOf("const $=id=>"),src.indexOf("const notice=msg"));
+ const node=()=>({before(){},append(){},setAttribute(){},querySelector(){return null;}});
+ const elems=new Map(),doc={createElement:node,getElementById(id){if(!elems.has(id))elems.set(id,node());return elems.get(id);}};
+ const key='sunwell-sandbox-1', saved=JSON.stringify([{t:'tank',v:'goldfish',g:0}]);
+ const disk=new Map([[key,saved]]);let first=true;
+ const storage={getItem(k){if(k===key&&first){first=false;throw Error('temporary read failure');}return disk.get(k)??null;},setItem:(k,v)=>disk.set(k,v)};
+ const state=new Function('document','localStorage',`
+  const W=1,H=1,starter=()=>[null],data={tank:{goldfish:1}};
+  const sim={habitats:{mountain:{}},fresh:()=>({day:1,hour:0,charge:0}),milestones:{}};
+  ${section}
+  // The real guide's first-use branch calls reset(), which clears and saves
+  // the board when the captured layout passes its conflict guard.
+  if(!hasSave&&!layoutConflict(storeKey)){board=[null];save();}
+  return {hasSave,board};
+ `)(doc,storage);
+ assert.equal(disk.get(key),saved);
+ assert.equal(state.hasSave,true);
+});
