@@ -750,6 +750,17 @@ async function main() {
       }
     })()`);
     await click('#music');
+    await until(async()=>evaluate(`window.sunwellMediaAttempts.length===1`),'music active stall fixture');
+    await evaluate(`window.sunwellClock+=5999;document.getElementById('score').dispatchEvent(new Event('timeupdate'))`);
+    assert.equal(await evaluate(`window.sunwellMediaAttempts.length`),1);
+    await evaluate(`window.sunwellClock+=1;document.getElementById('score').dispatchEvent(new Event('timeupdate'))`);
+    await until(async()=>evaluate(`window.sunwellMediaAttempts.length===2`),'resolved active playback replaced');
+    assert.notEqual(await evaluate(`window.sunwellMediaAttempts[0]`),await evaluate(`window.sunwellMediaAttempts[1]`));
+    await click('#music');
+    assert.equal(await evaluate(`document.getElementById('music').getAttribute('aria-pressed')`),'false');
+    console.log('Sunwell actual Chrome recovers from resolved active playback that never advances (simulated media).');
+    await evaluate(`window.sunwellMediaAttempts=[]`);
+    await click('#music');
     await until(async()=>evaluate(`window.sunwellMediaAttempts.length===1`),'music resumed');
     await evaluate(`(()=>{
       const a=document.getElementById('score');a.currentTime=27;
