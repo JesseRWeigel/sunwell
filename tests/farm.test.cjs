@@ -754,6 +754,15 @@ test('Steward inspection explains the cost of each disconnected powered part bef
  board[10]=null;
  assert.match(inspect(30),/Disconnected equipment: 20 W/);
  assert.doesNotMatch(inspect(30),/hours of circulation/);
+ // A tank that cannot circulate water still drains stored power before
+ // plumbing is finished. Preview the actual storage saved by removing it.
+ const isolated=Array(40).fill(null);
+ isolated[14]=g.item('battery','starter');
+ isolated[30]=g.item('tank','goldfish');
+ board.splice(0,board.length,...isolated);
+ assert.match(inspect(30),/Next 6 hours: no filtered return loop · 0 → 120 Wh left in storage if removed/);
+ assert.equal(farm.charge,120);
+ assert.equal(board[30].t,'tank');
 });
 
 test('Steward connected part inspector previews which surviving beds lose circulation if a part is removed',()=>{

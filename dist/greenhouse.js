@@ -888,6 +888,10 @@ function detail(){renderInspectShortcut();const o=board[selected];const box=$('o
     const original=sim.advance(board,water,farm,habitat,advanceHours);
     const projected=sim.advance(without,remainingWater,farm,habitat,advanceHours);
     info.push('Next '+advanceHours+(advanceHours===1?' hour':' hours')+': '+(advanceHours-original.stalled)+' → '+(advanceHours-projected.stalled)+' hours of circulation · '+Math.round(original.next.charge)+' → '+Math.round(projected.next.charge)+' Wh left in storage if removed.');
+   }else if(budget.capacity){
+    const original=sim.advance(board,water,farm,habitat,advanceHours);
+    const projected=sim.advance(without,remainingWater,farm,habitat,advanceHours);
+    info.push('Next '+advanceHours+(advanceHours===1?' hour':' hours')+': no filtered return loop · '+Math.round(original.next.charge)+' → '+Math.round(projected.next.charge)+' Wh left in storage if removed.');
    }
   }
   if(link){

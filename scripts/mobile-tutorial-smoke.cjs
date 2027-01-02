@@ -351,6 +351,21 @@ async function main() {
     await click('#replacement-dialog [value="cancel"]');
     assert.equal(await evaluate(`localStorage.getItem('sunwell-workshop-1-farm')`),storageFixture);
     console.log('Sunwell actual Chrome storage-only removal/replacement previews passed without saving.');
+    // An isolated pump still drains a battery; show how its removal would
+    // preserve energy without implying that a filtered loop exists.
+    const isolatedPump=await evaluate(`(()=>{
+      const board=Array(40).fill(null);
+      for(const [i,t,v] of [[14,'battery','starter'],[30,'tank','goldfish']])board[i]={t,v,g:0};
+      localStorage.setItem('sunwell-workshop-1',JSON.stringify({mode:'steward',advanceHours:6}));
+      const payload=JSON.stringify({board,farm:{hour:18,day:1,charge:120,nightHours:0,achieved:{},journal:{},seedBank:{}}});
+      localStorage.setItem('sunwell-workshop-1-farm',payload);return payload;
+    })()`);
+    await call('Page.reload');
+    await until(async()=>evaluate(`document.querySelector('#farm-clock')?.textContent.includes('18:00') && document.querySelector('#scene [data-tile="30"]')?.getAttribute('aria-label')?.includes('Goldfish')`),'isolated pump fixture');
+    await click('#scene [data-tile="30"]');
+    assert.match(await evaluate(`document.querySelector('#observe .inspect-stats').textContent`),/Next 6 hours: no filtered return loop · 0 → 120 Wh left in storage if removed/);
+    assert.equal(await evaluate(`localStorage.getItem('sunwell-workshop-1-farm')`),isolatedPump);
+    console.log('Sunwell actual Chrome isolated pump storage forecast passed.');
     // Thirty powered daylight hours at 8/12 filtration produce exactly a
     // mature lettuce crop. The old arithmetic stalled at 99% for an hour.
     await evaluate(`(()=>{
