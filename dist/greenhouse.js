@@ -180,8 +180,6 @@ let advanceHours=clockSteps.includes(savedSettings?.advanceHours)?savedSettings.
 let mode=savedSettings?.mode==='steward'?'steward':'creative';
 let habitats={creative:'mountain',steward:'mountain'};
 for(const k of Object.keys(habitats))if(Object.hasOwn(sim.habitats,savedSettings?.habitats?.[k]))habitats[k]=savedSettings.habitats[k];
-const savedCreative=read(storeKey);
-const hasSave=valid(savedCreative)||mode==='steward';
 let farm=sim.fresh();
 // Undo is session-local, but switching workbenches should not discard it.
 const undoHistory=new Map();
@@ -210,8 +208,11 @@ function loadMode(){
    achieved:Object.fromEntries(Object.keys(sim.milestones).map(k=>[k,f.achieved?.[k]===true])),journal:sim.readCropJournal(f.journal),seedBank:sim.readSeedBank(f.seedBank)
   }:sim.fresh();
  }
+ // A first-use guide must be based on the same snapshot as the board.
+ // Do not start it automatically if storage could not be read.
+ return mode==='steward'||!layoutBaselines.has(k)||valid(loaded);
 }
-loadMode();
+const hasSave=loadMode();
 // Keep the snapshot this workbench actually loaded or wrote. A passive mode
 // switch must not overwrite newer edits made in a second tab.
 let currentSnapshot=modeSnapshot();
