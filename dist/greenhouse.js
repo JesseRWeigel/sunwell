@@ -1234,7 +1234,12 @@ $('grow').onclick=()=>{
   const dry=board.filter((o,i)=>o?.t==='bed'&&o.g<1&&!water.wet.has(i)).length;
   const message=!water.wet.size?'Time passed. No filtered return loop.'+(board.some(o=>o?.t==='battery')?' Stored energy: '+Math.round(farm.charge)+' → '+next.next.charge+' Wh.':''):next.grown?'Time passed. Connected crops grew.':next.stalled?'Time passed. Check pump power and the return loop.':dry?'Time passed.':'Time passed. No crops needed growth.';
   const warning=dry===1?' An immature bed is not connected to a filtered return loop.':dry?' '+dry+' immature beds are not connected to filtered return loops.':'';
-  commit(next.layout,message+warning,next.next);return;
+  const ready=next.layout.filter((o,i)=>o?.t==='bed'&&o.g>=1&&board[i].g<1).length;
+  const harvest=ready?' '+ready+' bed'+(ready===1?'':'s')+' became mature.':'';
+  // A long advance may grow crops in daylight and lose power at night.
+  // Report both outcomes, rather than letting growth hide the interruption.
+  const outage=water.wet.size&&next.stalled?' Circulation off for '+next.stalled+' of '+advanceHours+(advanceHours===1?' hour.':' hours.'):'';
+  commit(next.layout,message+harvest+outage+warning,next.next);return;
  }
  const {layout,outcome,growing}=previewCreativeGrowth(board,habitats.creative);if(!growing){notice(outcome);return;}commit(layout,outcome);};
 $('clock-step').onchange=()=>{
