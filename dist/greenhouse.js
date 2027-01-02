@@ -1053,6 +1053,23 @@ function pick(i,keyboard){if(watch||$('replacement-dialog')?.open)return;if(wind
    if(lost)connectionNotice+=' '+lost+' bed'+(lost===1?' lost its':'s lost their')+' filtered return path. Undo the move or reconnect the loop to resume growth.';
    if(restored)connectionNotice+=' '+restored+' bed'+(restored===1?' regained its':'s regained their')+' filtered return path.';
   }
+  // Moving a lantern changes its reach even when connectivity and total
+  // electricity demand remain unchanged. Compare actual projected growth,
+  // tracking crop identity through swaps instead of comparing tile addresses.
+  if(mode==='steward'&&(board[selected].t==='lamp'||swapped?.t==='lamp'||
+   ((board[selected].t==='bed'||swapped?.t==='bed')&&board.some(part=>sim.lampEnabled(part))))){
+   const habitat=habitats.steward;
+   const original=sim.advance(board,loops(board),farm,habitat,advanceHours);
+   const projected=sim.advance(next,loops(next),farm,habitat,advanceHours);
+   let more=0,less=0;
+   for(const [pos,part] of board.entries())if(part?.t==='bed'){
+    const destination=pos===selected?i:pos===i?selected:pos;
+    const diff=projected.layout[destination].g-original.layout[pos].g;
+    if(diff>1e-9)more++;else if(diff< -1e-9)less++;
+   }
+   if(more||less)connectionNotice+=' Next '+advanceHours+(advanceHours===1?' hour':' hours')+': '+
+    [less?less+' bed'+(less===1?' grows':'s grow')+' less':'',more?more+' bed'+(more===1?' grows':'s grow')+' more':''].filter(Boolean).join(' · ')+'.';
+  }
   selected=i;focus=i;tool='inspect';variant='';
   commit(next,action+' Progress and settings preserved.'+connectionNotice);
  }else{

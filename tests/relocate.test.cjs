@@ -112,3 +112,23 @@ test('a move reports lost and restored filtered connections including a relocate
  assert.match(messages.at(-1),/1 bed regained its filtered return path/);
  assert.equal(c.undo.length,2);
 });
+
+test('moving a night lantern reports the actual change to nearby crop growth without spending time',()=>{
+ const board=Array(40).fill(null);
+ for(const [i,t,v] of [[9,'tank','goldfish'],[10,'pipe','copper'],[17,'bed','lettuce'],[18,'filter','clay'],[13,'solar','silicon'],[14,'battery','starter'],[16,'lamp','amber']])board[i]=item(t,v);
+ const farm={...s.fresh(),hour:18,charge:280};
+ const messages=[];
+ const c=vm.createContext({board,farm,tool:'move',variant:'',selected:16,focus:16,undo:[],mode:'steward',watch:false,
+   habitats:{steward:'mountain'},advanceHours:6,sim:s,loops,movePart,data:{lamp:{amber:['Amber lantern']}},
+   $:()=>({}),window:{},S:{querySelector:()=>null},document:{activeElement:{},body:{classList:{contains:()=>false}}},
+   setPreview(){},refresh(){},save(){},notice(msg){messages.push(msg)}
+ });
+ vm.runInContext(commit+pick+'\npick(39,false)',c);
+ const before=s.advance(board,loops(board),farm,'mountain',6);
+ const after=s.advance(c.board,loops(c.board),farm,'mountain',6);
+ assert.ok(after.layout[17].g<before.layout[17].g);
+ assert.match(messages.at(-1),/Next 6 hours: 1 bed grows less/);
+ assert.equal(c.board[17].g,0);assert.equal(c.farm.hour,18);assert.equal(c.farm.charge,280);
+ vm.runInContext("tool='move';pick(16,false)",c);
+ assert.match(messages.at(-1),/Next 6 hours: 1 bed grows more/);
+});
