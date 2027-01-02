@@ -304,3 +304,34 @@ test('a resolved crossfade that stops advancing recovers within six seconds of i
  assert.equal(button.attrs['aria-pressed'],'true');
  assert.deepEqual(notices,[]);
 });
+
+test('resolved first playback that never advances is replaced, or mutes after all tracks stall', async t=>{
+ t.mock.timers.enable({apis:['setInterval','Date']});
+ const {media,button,notices}=setup(t,'coast');
+ button.click();await flush();
+ t.mock.timers.tick(5999);assert.equal(media[0].src,playlists.coast[0]);
+ t.mock.timers.tick(1);await flush();
+ assert.equal(media[0].src,playlists.coast[1]);
+ assert.equal(button.attrs['aria-pressed'],'true');
+ for(let i=0;i<3;i++){t.mock.timers.tick(6000);await flush();}
+ assert.equal(button.attrs['aria-pressed'],'false');
+ assert.ok(media.every(el=>el.paused));
+ assert.equal(notices.length,1);
+});
+
+test('active track buffering resets its deadline on actual playback progress, then recovers',async t=>{
+ t.mock.timers.enable({apis:['setInterval','Date']});
+ const {media,button,notices}=setup(t);
+ button.click();await flush();
+ media[0].time(3);
+ t.mock.timers.tick(5000);
+ media[0].time(4);
+ t.mock.timers.tick(5999);
+ assert.equal(media[0].src,playlists.mountain[0]);
+ t.mock.timers.tick(1);await flush();
+ assert.equal(media[0].src,playlists.mountain[1]);
+ media[0].time(3);
+ assert.equal(media[0].volume,.63);
+ assert.equal(button.attrs['aria-pressed'],'true');
+ assert.deepEqual(notices,[]);
+});

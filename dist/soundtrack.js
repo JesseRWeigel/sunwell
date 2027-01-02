@@ -10,6 +10,8 @@ function createSoundtrack({media,button,habitat='mountain',report=()=>{},fadeSec
  const decks=media.map(el=>({el,track:null}));
  let target=Object.hasOwn(playlists,habitat)?habitat:'fallback', active=decks[0], fade=null, opening=null, startupDeadline=null, enabled=false, primed=false, generation=0, timer=null;
  const failed=new Set();
+ let activeProgress=0,activeDeadline=null;
+ function watchActive(){activeProgress=active.el.currentTime;activeDeadline=Date.now()+6000;}
  // Some versions of iOS ignore script-controlled media volume. Keep a single
  // opted-in deck on those browsers rather than playing two tracks at full level.
  let canFade=decks.every(({el})=>{
@@ -50,7 +52,7 @@ function createSoundtrack({media,button,habitat='mountain',report=()=>{},fadeSec
   if(next&&next.src!==active.track.src)load(other(),next);
  }
  function stop(){
-  enabled=false; ++generation; primed=false; fade=null; opening=null; startupDeadline=null;
+  enabled=false; ++generation; primed=false; fade=null; opening=null; startupDeadline=null;activeDeadline=null;
   clearInterval(timer);timer=null;
   for(const deck of decks){deck.el.pause();level(deck,0);}
   setStatus();
@@ -58,7 +60,7 @@ function createSoundtrack({media,button,habitat='mountain',report=()=>{},fadeSec
  function unavailable(){stop();report('Music could not play. Try unmuting again.');}
  function complete(next){
   const previous=active;
-  active=next;fade=null;
+  active=next;fade=null;watchActive();
   previous.el.pause();previous.el.volume=0;
   active.el.volume=volume;
   // Setting the same source again isn't necessary, but the old deck may be reused at wrap.
@@ -141,7 +143,19 @@ function createSoundtrack({media,button,habitat='mountain',report=()=>{},fadeSec
    active.el.volume=volume*part;
    if(part>=1)opening=null;
   }
-  const el=active.el,next=pick(active.track);
+  const el=active.el;
+  // play() may resolve but the media clock can still stall (including
+  // after the opening fade). Avoid leaving an opted-in soundtrack silent.
+  // Reset only when playback progresses, not on repeated media events.
+  if(el.currentTime>activeProgress)watchActive();
+  if(!el.ended&&!el.error&&activeDeadline!==null&&Date.now()>=activeDeadline){
+   failed.add(active.track.src);
+   const replacement=pick(active.track);
+   active.el.pause();level(active,0);
+   if(replacement)playActive(replacement);else unavailable();
+   return;
+  }
+  const next=pick(active.track);
   const switching=active.track.list!==target&&next?.list===target;
   if(switching||el.ended||(canFade&&next?.src!==active.track.src&&el.duration-el.currentTime<=fadeSeconds))advance();
  }
@@ -172,14 +186,14 @@ function createSoundtrack({media,button,habitat='mountain',report=()=>{},fadeSec
  }
  function prepareIfIdle(){if(primed&&!fade)prepare();}
  function playActive(track){
-  primed=false;opening=null;startupDeadline=Date.now()+6000;
+  primed=false;opening=null;activeDeadline=null;startupDeadline=Date.now()+6000;
   const id=generation;
   load(active,track);
   if(active.el.ended)restart(active);
   level(active,0);
   Promise.resolve(active.el.play()).then(()=>{
    if(id!==generation)return;
-   primed=true;startupDeadline=null;opening=canFade?active.el.currentTime:null;
+   primed=true;startupDeadline=null;watchActive();opening=canFade?active.el.currentTime:null;
    prepare();tick();
   },error=>{
    if(id!==generation)return;
