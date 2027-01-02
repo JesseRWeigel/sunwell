@@ -288,3 +288,23 @@ test('the guide never starts from a separate stale existence probe when a saved 
  assert.equal(disk.get(key),saved);
  assert.equal(state.hasSave,true);
 });
+
+test('recovering a habitat read loads the same habitat used for the save baseline',()=>{
+ const src=fs.readFileSync(require.resolve('../dist/greenhouse.js'),'utf8');
+ const section=src.slice(src.indexOf("const $=id=>"),src.indexOf("const notice=msg"));
+ const node=()=>({before(){},append(){},setAttribute(){},querySelector(){return null;}});
+ const elems=new Map(),doc={createElement:node,getElementById(id){if(!elems.has(id))elems.set(id,node());return elems.get(id);}};
+ const key='sunwell-sandbox-1',settings='sunwell-workshop-1';
+ const disk=new Map([[key,JSON.stringify([{t:'tank',v:'goldfish',g:0}])],[settings,JSON.stringify({habitats:{creative:'coast'}})]]);
+ let first=true;
+ const storage={getItem(k){if(k===settings&&first){first=false;throw Error('temporary read failure');}return disk.get(k)??null;},setItem:(k,v)=>disk.set(k,v)};
+ const state=new Function('document','localStorage',`
+  const W=1,H=1,starter=()=>[null],data={tank:{goldfish:1}};
+  const sim={habitats:{mountain:{},coast:{}},fresh:()=>({day:1,hour:0,charge:0}),milestones:{}};
+  ${section}
+  return {habitat:habitats.creative,baseline:habitatBaselines.get(storeKey),board};
+ `)(doc,storage);
+ assert.equal(state.baseline,'coast');
+ assert.equal(state.habitat,'coast');
+ assert.equal(state.board[0].t,'tank');
+});

@@ -191,7 +191,12 @@ function loadMode(){
   if(snapshot!==undefined)layoutBaselines.set(k,snapshot);
   else layoutBaselines.delete(k);
   const settings=diskSettings();
-  if(settings!==undefined)habitatBaselines.set(k,savedHabitat(settings,k));
+  if(settings!==undefined){
+   const habitat=savedHabitat(settings,k);
+   habitatBaselines.set(k,habitat);
+   // Render and simulate using the exact habitat we captured as the baseline.
+   habitats[mode]=habitat;
+  }
   else habitatBaselines.delete(k);
  }
  // Parse the exact snapshot we established as the baseline, not a second
