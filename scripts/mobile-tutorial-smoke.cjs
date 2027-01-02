@@ -290,6 +290,25 @@ async function main() {
     const updated=await readInspector();
     assert.match(updated,/Harvest forecast with this layout: Day 3 · 09:00 \(in 33 hours\)/);
     console.log('Sunwell actual Chrome harvest outlook updates with farm clock.');
+    // Grow directly to the first available harvest through a real mobile tap,
+    // showing the same arrival time as the individual crop outlook, while
+    // retaining the ordinary six-hour control and Undo history.
+    const beforeJump=await evaluate(`localStorage.getItem('sunwell-workshop-1-farm')`);
+    const beforeStep=await evaluate(`document.getElementById('clock-step').value`);
+    assert.equal(await evaluate(`document.getElementById('next-harvest').textContent`),'Advance to harvest (33 hours)');
+    assert.match(await evaluate(`document.getElementById('next-harvest-preview').textContent`),/Day 3 · 09:00.*2 beds become mature/);
+    await resize(390,844);
+    await touch('#next-harvest');
+    assert.match(await evaluate(`document.getElementById('farm-clock').textContent`),/Day 3 · 09:00/);
+    assert.equal(await evaluate(`document.getElementById('farm-ready').textContent`),'2 mature beds ready');
+    assert.equal(await evaluate(`document.getElementById('next-harvest').hidden`),true);
+    assert.equal(await evaluate(`document.getElementById('harvest-all').disabled`),false);
+    assert.equal(await evaluate(`document.getElementById('clock-step').value`),beforeStep);
+    await touch('#undo');
+    assert.equal(await evaluate(`localStorage.getItem('sunwell-workshop-1-farm')`),beforeJump);
+    await resize(1100,900);
+    console.log('Sunwell actual Chrome first-harvest fast-forward, mobile tap, and single Undo passed.');
+
     // A battery alone cannot recharge at dawn. Give actionable advice
     // until solar has been added, then use the normal daybreak instruction.
     await evaluate(`(()=>{

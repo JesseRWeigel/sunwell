@@ -14,7 +14,7 @@ function fixture(savedHours,mode='steward'){
  ]);
  const nodes=new Map(),writes=[];
  const $=id=>{
-  if(!nodes.has(id))nodes.set(id,{id,append(){},before(){},setAttribute(){},removeAttribute(){},classList:{toggle(){}},querySelector(){return null;}});
+  if(!nodes.has(id))nodes.set(id,{id,append(){},before(){},setAttribute(){},removeAttribute(){},focus(){document.activeElement=this;},classList:{toggle(){}},querySelector(){return null;}});
   return nodes.get(id);
  };
  const document={getElementById:$,createElement:()=>({append(){},setAttribute(){}}),body:{classList:{contains:()=>false}},querySelector:()=>$('over')};
@@ -24,13 +24,13 @@ function fixture(savedHours,mode='steward'){
  const handlers=source.slice(source.indexOf("$('grow').onclick"),source.indexOf("const viewToggle="));
  assert.ok(handlers.includes("$('clock-step').onchange"),'missing clock selection handler');
  const field=source.slice(source.indexOf('function fieldStatus(){'),source.indexOf('function setMode(next)'));
- return {nodes,writes,disk,api:new Function('document','localStorage','sim','loops','starter','describeAdvance','mature','previewCreativeGrowth',
+ return {nodes,writes,disk,document,api:new Function('document','localStorage','sim','loops','starter','describeAdvance','mature','previewCreativeGrowth',
   `${definitions}${state}${field}
   function refresh(){fieldStatus();}
   ${handlers}
   fieldStatus();
   return {forecast(){return forecast.textContent;},select(v){$('clock-step').value=v;$('clock-step').onchange();},
-   grow(){$('grow').onclick();},snapshot(){return {board,farm,undos:undo.length,advanceHours};},
+   grow(){$('grow').onclick();},jump(){$('next-harvest').onclick();},render(){fieldStatus();},snapshot(){return {board,farm,undos:undo.length,advanceHours};},
    inspectMode(m){mode=m;fieldStatus();}};
  `)(document,localStorage,sim,game.loops,()=>Array(40).fill(null),game.describeAdvance,game.mature,game.previewCreativeGrowth)};
 }
@@ -127,4 +127,57 @@ test('advancing across dusk reports the newly mature crop and actual pump outage
  assert.equal(after.farm.hour,23);
  assert.match(nodes.get('farm-notice').textContent,/1 bed became mature.*circulation off for 5 of 6 hours/i);
  assert.equal(after.undos,1);
+});
+
+test('Stewardship can advance exactly until the earliest harvest, even across an outage and midnight',()=>{
+ const {api,nodes,writes,disk,document}=fixture(6);
+ const before=structuredClone(api.snapshot());
+ before.board[17].g=.9;
+ const live=api.snapshot();
+ live.board[17].g=.9;
+ live.board[14]=null;
+ before.board[14]=null;
+ api.render();
+ const button=nodes.get('next-harvest');
+ assert.equal(button.hidden,false);
+ assert.equal(button.disabled,false);
+ assert.match(button.textContent,/Advance to harvest/);
+ const forecast=nodes.get('next-harvest-preview').textContent;
+ assert.match(forecast,/Day 2 · 07:00.*1 bed.*circulation off for 12/i);
+ assert.deepEqual(api.snapshot(),before,'a forecast does not alter time or crops');
+ assert.equal(writes.length,0);
+ document.activeElement=button;
+ api.jump();
+ const expected=sim.advance(before.board,game.loops(before.board),before.farm,'mountain',14);
+ assert.deepEqual(api.snapshot().board,expected.layout);
+ assert.deepEqual(api.snapshot().farm,expected.next);
+ assert.equal(api.snapshot().undos,1);
+ assert.equal(api.snapshot().advanceHours,6);
+ assert.equal(writes.filter(key=>key==='sunwell-workshop-1-farm').length,1);
+ assert.equal(document.activeElement,nodes.get('harvest-all'));
+ assert.match(nodes.get('farm-notice').textContent,/14 hours.*1 bed became mature.*12 of 14 hours/i);
+ assert.equal(nodes.get('next-harvest').hidden,true);
+ api.jump();
+ assert.equal(api.snapshot().undos,1,'cannot skip while a crop is ready');
+});
+test('next-harvest outlook stops at the first mature crop, shares the hourly budget and has a seven-day bound',()=>{
+ const {api}=fixture(6);
+ const {board,farm}=api.snapshot();
+ board[17].g=.7;
+ // Another separate, more mature crop ripens first; a disconnected one cannot.
+ for(const [i,t,v,g] of [[30,'tank','goldfish'],[31,'pipe','copper'],[38,'bed','lettuce',.99],[39,'filter','clay'],[27,'bed','basil',.999]])board[i]=game.item(t,v,g);
+ const water=game.loops(board);
+ const before=structuredClone({board,farm});
+ const result=sim.nextHarvestOutlook(board,water,farm,'mountain');
+ assert.equal(result.hours,1);
+ assert.equal(result.ready,1);
+ const actual=sim.advance(board,water,farm,'mountain',1);
+ assert.deepEqual(result.layout,actual.layout);
+ assert.deepEqual(result.next,actual.next);
+ assert.equal(result.stalled,actual.stalled);
+ assert.deepEqual({board,farm},before);
+ board[13]=null;board[14]=null;
+ assert.equal(sim.nextHarvestOutlook(board,water,farm,'mountain'),null);
+ board[38].g=1;
+ assert.equal(sim.nextHarvestOutlook(board,water,farm,'mountain'),null);
 });
