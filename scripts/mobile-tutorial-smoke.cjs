@@ -109,10 +109,12 @@ async function main() {
     const point=async selector=>{
       const quoted=JSON.stringify(selector);
       // Scroll only to make a real, in-viewport hit possible; the SVG crop is never changed here.
-      await evaluate(`document.querySelector(${quoted})?.scrollIntoView({block:'center',inline:'center'})`);
       return until(async()=>evaluate(`(()=>{
         const el=document.querySelector(${quoted});
         if(!el || el.disabled) return null;
+        // A reload may restore its old scroll position after the initial
+        // layout appears. Re-align a target on each real hit-test attempt.
+        el.scrollIntoView({block:'center',inline:'center'});
         const r=el.getBoundingClientRect();
         const x=Math.round(r.x+r.width/2),y=Math.round(r.y+r.height/2);
         const at=document.elementFromPoint(x,y);
@@ -884,7 +886,7 @@ async function main() {
       localStorage.setItem('sunwell-workshop-1-farm',payload);return payload;
     })()`);
     await call('Page.reload');
-    await until(async()=>evaluate(`document.querySelector('#farm-clock')?.textContent.includes('08:00') && document.querySelector('#scene [data-tile="9"]')?.getAttribute('aria-label')?.includes('Goldfish')`),'fish swap fixture');
+    await until(async()=>evaluate(`document.readyState==='complete' && document.querySelector('#farm-clock')?.textContent.includes('08:00') && document.querySelector('#scene [data-tile="9"]')?.getAttribute('aria-label')?.includes('Goldfish')`),'fish swap fixture');
     await click('#scene [data-tile="9"]');await click('#move-part');await click('#scene [data-tile="13"]');
     assert.match(await evaluate(`document.getElementById('farm-notice').textContent`),/Next 6 hours: 1 bed grows less · 1 bed grows more/);
     assert.equal(await evaluate(`JSON.parse(localStorage.getItem('sunwell-workshop-1-farm')).board[17].g`),0);
