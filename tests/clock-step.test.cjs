@@ -114,3 +114,17 @@ test('power inspector forecasts charge lost by removing solar before plumbing is
  assert.match(lines.join(' '),/Next 24 hours: no filtered return loop · 280 → 120 Wh left in storage/);
  assert.deepEqual({board,farm},before);
 });
+
+test('advancing across dusk reports the newly mature crop and actual pump outage',()=>{
+ const {api,disk,nodes}=fixture(6);
+ // Reuse the real handler through fixture with an hourly step that crosses dusk.
+ const before=api.snapshot();
+ before.board[17].g=.96;
+ before.board[14]=null;
+ api.grow();
+ const after=api.snapshot();
+ assert.equal(after.board[17].g,1);
+ assert.equal(after.farm.hour,23);
+ assert.match(nodes.get('farm-notice').textContent,/1 bed became mature.*circulation off for 5 of 6 hours/i);
+ assert.equal(after.undos,1);
+});

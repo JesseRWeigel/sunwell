@@ -849,6 +849,24 @@ async function main() {
     assert.deepEqual(await evaluate(`JSON.parse(localStorage.getItem('sunwell-workshop-1-farm')).board`),JSON.parse(fishSwapFixture).board);
     console.log('Sunwell actual Chrome intact fish-loop swaps report changed crop growth and preserve time.');
 
+    // Long clock advances must reveal partial pump outages even when a crop
+    // reached maturity during the powered portion of the interval.
+    await evaluate(`(()=>{
+      const board=Array(40).fill(null);
+      for(const [i,t,v,g] of [[9,'tank','goldfish',0],[10,'pipe','copper',0],[17,'bed','lettuce',.96],[18,'filter','clay',0],[13,'solar','silicon',0]])board[i]={t,v,g};
+      localStorage.setItem('sunwell-workshop-1',JSON.stringify({mode:'steward',advanceHours:6}));
+      localStorage.setItem('sunwell-workshop-1-farm',JSON.stringify({board,farm:{hour:17,day:1,charge:0,nightHours:0,achieved:{loop:true,harvest:true},journal:{},seedBank:{}}}));
+    })()`);
+    await call('Page.reload');
+    await until(async()=>evaluate(`document.querySelector('#farm-clock')?.textContent.includes('17:00')`),'dusk clock fixture');
+    await click('#grow');
+    assert.match(await evaluate(`document.getElementById('farm-notice').textContent`),/1 bed became mature.*Circulation off for 5 of 6 hours/i);
+    assert.equal(await evaluate(`JSON.parse(localStorage.getItem('sunwell-workshop-1-farm')).board[17].g`),1);
+    await click('#undo');
+    assert.equal(await evaluate(`JSON.parse(localStorage.getItem('sunwell-workshop-1-farm')).board[17].g`),.96);
+    console.log('Sunwell actual Chrome advance reports both maturity and partial outage.');
+
+
 
 
 
