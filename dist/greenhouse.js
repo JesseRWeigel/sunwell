@@ -1153,6 +1153,17 @@ function requestReplacement(i,old,next,nextFarm,seeds,msg,keyboard,hadTileFocus)
  if(old.t==='bed'){
   detail+=' The existing '+(old.g>=1?'mature crop':('crop ('+cropStatus(old.g)+')'))+' will be removed without harvesting or collecting seeds.';
  }
+ // Connected, powered crops can still slow when replacing hardware.
+ // Compare only surviving crop identities; a crop planted in the replaced
+ // tile is not the same crop and its reset progress is explained above.
+ const cropEffect=(before,after)=>{
+  let more=0,less=0;
+  for(const [pos,part] of board.entries())if(pos!==i&&part?.t==='bed'){
+   const difference=after[pos].g-before[pos].g;
+   if(difference>1e-9)more++;else if(difference< -1e-9)less++;
+  }
+  if(less||more)detail+=' Existing crops: '+[less?less+' bed'+(less===1?' grows':'s grow')+' less':'',more?more+' bed'+(more===1?' grows':'s grow')+' more':''].filter(Boolean).join(' · ')+'.';
+ };
  if(mode==='steward'){
   // This is the exact replacement, not the inspector's removal-only forecast:
   // a different part can keep a loop intact or alter its power consumption.
@@ -1168,6 +1179,7 @@ function requestReplacement(i,old,next,nextFarm,seeds,msg,keyboard,hadTileFocus)
    const original=sim.advance(board,previousWater,farm,previousHabitat,advanceHours);
    const projected=sim.advance(next,nextWater,nextFarm,previousHabitat,advanceHours);
    detail+=' Next '+advanceHours+(advanceHours===1?' hour':' hours')+': '+(advanceHours-original.stalled)+' → '+(advanceHours-projected.stalled)+' hours of circulation · '+Math.round(original.next.charge)+' → '+Math.round(projected.next.charge)+' Wh left in storage.';
+   cropEffect(original.layout,projected.layout);
   }else if(before.capacity||after.capacity){
    const original=sim.advance(board,previousWater,farm,previousHabitat,advanceHours);
    const projected=sim.advance(next,nextWater,nextFarm,previousHabitat,advanceHours);
@@ -1186,6 +1198,7 @@ function requestReplacement(i,old,next,nextFarm,seeds,msg,keyboard,hadTileFocus)
   const count=n=>n+' bed'+(n===1?' grows':'s grow');
   if(board.some(part=>part?.t==='bed')||next.some(part=>part?.t==='bed'))
    detail+=' Next Let it grow: '+count(before.growing)+' before · '+count(after.growing)+' after.';
+  cropEffect(before.layout,after.layout);
   if(energy(board)>0&&!energy(next)&&afterWater.wet.size)detail+=' Add solar to resume circulation.';
  }
  if(seeds?.source==='bank')detail+=' This uses one banked seed packet.';

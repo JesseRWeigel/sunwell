@@ -718,6 +718,19 @@ async function main() {
     await click('#undo');
     assert.deepEqual(await savedCreative(),creativeFixture);
     console.log('Sunwell actual Chrome Creative replacement forecast, cancel, confirm and Undo passed.');
+    // A weaker solar panel still powers the same count of beds. The
+    // replacement must expose the slower crop before the player commits.
+    await click('#palette [data-tool="solar"]');
+    await click('#field-cards .part-card:nth-child(2) button');
+    await click('#scene [data-tile="13"]');
+    const weakerPanel=await until(async()=>evaluate(`document.getElementById('replacement-dialog').open && document.getElementById('replacement-detail').textContent`),'solar growth forecast');
+    assert.match(weakerPanel,/1 bed grows before · 1 bed grows after.*Existing crops: 1 bed grows less/);
+    assert.deepEqual(await savedCreative(),creativeFixture);
+    await click('#replacement-confirm');await click('#grow');
+    assert.equal((await savedCreative())[17].g,.15);
+    await click('#undo');await click('#undo');
+    assert.deepEqual(await savedCreative(),creativeFixture);
+    console.log('Sunwell actual Chrome weaker solar replacement warns of growth loss and matches the next click.');
     await click('#palette [data-tool="inspect"]');
     await click('#scene [data-tile="13"]');
     const solarRemoval=await evaluate(`document.querySelector('#observe .inspect-stats').textContent`);
