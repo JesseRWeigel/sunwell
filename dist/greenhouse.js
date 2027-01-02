@@ -37,7 +37,27 @@ const dirs=[[-1,0],[1,0],[0,-1],[0,1]];
 function neighbors(i){return dirs.map(([dx,dy])=>[i%W+dx,Math.floor(i/W)+dy]).filter(([x,y])=>x>=0&&x<W&&y>=0&&y<H).map(([x,y])=>key(x,y));}
 const watery=o=>o&&['tank','pipe','filter','bed'].includes(o.t);
 function loops(a,habitat='mountain'){const wet=new Set(), growth=new Map(), links=new Map();
- // Keep path searches bounded without letting one disconnected plumbing system
+ // A bridge (the only edge joining two parts of the pipe network) cannot
+ // participate in a closed return. Find these edges before exploring paths.
+ // Excluding them also keeps a dense system from consuming the search cap
+ // of a separate return simply because the two share a dead-end branch.
+ const discovered=new Map(),low=new Map(),bridges=new Set();
+ const edge=(i,j)=>Math.min(i,j)*a.length+Math.max(i,j);
+ let order=0;
+ function findBridges(i,parent){
+  discovered.set(i,++order);low.set(i,order);
+  for(const j of neighbors(i)){
+   if(!watery(a[j])||j===parent)continue;
+   if(!discovered.has(j)){
+    findBridges(j,i);
+    low.set(i,Math.min(low.get(i),low.get(j)));
+    if(low.get(j)>discovered.get(i))bridges.add(edge(i,j));
+   }else low.set(i,Math.min(low.get(i),discovered.get(j)));
+  }
+ }
+ for(let i=0;i<a.length;i++)if(watery(a[i])&&!discovered.has(i))findBridges(i,-1);
+ const linked=a.map((o,i)=>watery(o)?neighbors(i).filter(j=>watery(a[j])&&!bridges.has(edge(i,j))):[]);
+ // Keep path searches bounded without letting an independent return
  // consume the allowance of another. Tanks in the same system share the cap.
  const componentByTile=new Map();
  function componentAt(start){
@@ -45,8 +65,8 @@ function loops(a,habitat='mountain'){const wet=new Set(), growth=new Map(), link
   if(existing)return existing;
   const component={remaining:26000},tiles=[start];
   componentByTile.set(start,component);
-  for(const i of tiles)for(const j of neighbors(i)){
-   if(!watery(a[j])||componentByTile.has(j))continue;
+  for(const i of tiles)for(const j of linked[i]){
+   if(componentByTile.has(j))continue;
    componentByTile.set(j,component);tiles.push(j);
   }
   return component;
@@ -55,13 +75,13 @@ function loops(a,habitat='mountain'){const wet=new Set(), growth=new Map(), link
  // complete tank/filter/bed loop is visited. Remember every eligible tank.
  const starts=[];
  for(let id=0;id<a.length;id++)if(a[id]?.t==='tank'){
-  const start=neighbors(id).filter(j=>watery(a[j])&&a[j].t!=='tank');
+  const start=linked[id].filter(j=>a[j].t!=='tank');
   if(start.length>=2)starts.push({id,start});
  }
  function findReturns({id,start},allowance,maxLength){
   const path=[id],seen=new Set([id]);
   function walk(i,filter,bed,moving){if(--allowance.remaining<0)return;path.push(i);seen.add(i); if(a[i].t==='filter'){filter=true;moving=moving||a[i].v==='moving';}if(a[i].t==='bed')bed=true;
-   for(const j of neighbors(i)){if(j===id){if(path.length>=4&&filter&&bed){for(const [k,p] of path.entries()){wet.add(p);if(!links.has(p))links.set(p,new Set());links.get(p).add(path[(k+1)%path.length]);links.get(p).add(path[(k+path.length-1)%path.length]);if(a[p].t==='bed')growth.set(p,Math.max(growth.get(p)||0,sim.habitats[habitat].temperatures[a[id].v]*(a[id].v==='trout'&&!moving?.6:1)));}}}
+   for(const j of linked[i]){if(j===id){if(path.length>=4&&filter&&bed){for(const [k,p] of path.entries()){wet.add(p);if(!links.has(p))links.set(p,new Set());links.get(p).add(path[(k+1)%path.length]);links.get(p).add(path[(k+path.length-1)%path.length]);if(a[p].t==='bed')growth.set(p,Math.max(growth.get(p)||0,sim.habitats[habitat].temperatures[a[id].v]*(a[id].v==='trout'&&!moving?.6:1)));}}}
    else if(path.length<maxLength&&!seen.has(j)&&watery(a[j])&&a[j].t!=='tank'&&allowance.remaining>0)walk(j,filter,bed,moving);}
    path.pop();seen.delete(i);}
   for(const k of start)if(allowance.remaining>0)walk(k,false,false,false);

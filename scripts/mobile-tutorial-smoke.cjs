@@ -866,6 +866,25 @@ async function main() {
     assert.equal(await evaluate(`JSON.parse(localStorage.getItem('sunwell-workshop-1-farm')).board[17].g`),.96);
     console.log('Sunwell actual Chrome advance reports both maturity and partial outage.');
 
+    // A ten-tile return should keep growing even when a dead-end pipe
+    // connects it to dense plumbing that exhausts the search budget.
+    await evaluate(`(()=>{
+      const board=Array(40).fill(null);
+      for(let y=0;y<5;y++)for(const x of [0,1,2,3,4,6,7])board[y*8+x]={t:'pipe',v:'copper',g:0};
+      for(const [i,t,v] of [[0,'tank','goldfish'],[1,'filter','clay'],[8,'bed','lettuce'],[6,'tank','goldfish'],[38,'bed','lettuce'],[39,'filter','clay'],[29,'pipe','copper'],[37,'solar','silicon']])board[i]={t,v,g:0};
+      localStorage.setItem('sunwell-workshop-1',JSON.stringify({mode:'steward',advanceHours:6}));
+      localStorage.setItem('sunwell-workshop-1-farm',JSON.stringify({board,farm:{hour:8,day:1,charge:0,nightHours:0,achieved:{loop:true},journal:{},seedBank:{}}}));
+    })()`);
+    await call('Page.reload');
+    await until(async()=>evaluate(`document.querySelector('#farm-clock')?.textContent.includes('08:00')`),'long return fixture');
+    assert.match(await evaluate(`document.getElementById('flow').textContent`),/2 beds supplied/);
+    await click('#grow');
+    assert.deepEqual(await evaluate(`[8,38].map(i=>JSON.parse(localStorage.getItem('sunwell-workshop-1-farm')).board[i].g)`),[.30,.30]);
+    await click('#undo');
+    assert.deepEqual(await evaluate(`[8,38].map(i=>JSON.parse(localStorage.getItem('sunwell-workshop-1-farm')).board[i].g)`),[0,0]);
+    console.log('Sunwell actual Chrome long return keeps circulating beside dense plumbing.');
+
+
 
 
 

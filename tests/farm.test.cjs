@@ -1007,3 +1007,28 @@ test('nighttime pump guidance does not promise a recharge without adequate dayti
  b=s.budget(a,g.loops(a),state);
  assert.match(s.nightPumpWarning(b).hint,/add solar.*battery/i);
 });
+
+test('a long eastern return is not starved by dense western plumbing connected by a dead-end bridge',()=>{
+ const board=expandedGreenhouse(5);
+ for(let y=0;y<5;y++)for(const x of [6,7])board[g.key(x,y)]=g.item('pipe','copper');
+ board[6]=g.item('tank','goldfish');
+ board[38]=g.item('bed','lettuce');
+ board[39]=g.item('filter','clay');
+ const standalone=g.loops(board);
+ assert.equal(standalone.groups.length,2);
+ assert.equal(s.advance(board,standalone,s.fresh(),'mountain').layout[38].g,.30);
+ // The bridge is not on a simple return. It cannot make the ten-tile
+ // eastern perimeter lose circulation or lend the two loops nutrients.
+ board[29]=g.item('pipe','copper');
+ const joined=g.loops(board);
+ assert.equal(joined.groups.length,2);
+ assert.equal(joined.wet.has(29),false);
+ assert.deepEqual([...joined.links.get(6)].sort((a,b)=>a-b),[7,14]);
+ assert.equal(s.advance(board,joined,s.fresh(),'mountain').layout[38].g,.30);
+ // A bridge must not falsely rescue a genuinely interrupted return.
+ board[14]=null;
+ const opened=g.loops(board);
+ assert.equal(opened.wet.has(6),false);
+ assert.equal(opened.wet.has(38),false);
+ assert.equal(opened.groups.length,1);
+});
