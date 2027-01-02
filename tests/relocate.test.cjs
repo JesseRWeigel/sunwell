@@ -51,7 +51,7 @@ test('real tile action relocates crops atomically or swaps with occupied targets
  const farm={...s.fresh(),hour:18,charge:120,seedBank:{lettuce:1}};
  const messages=[],saves=[],button={};
  const c=vm.createContext({board,farm,tool:'move',variant:'',selected:17,focus:17,undo:[],mode:'steward',watch:false,
-   habitats:{steward:'mountain'},sim:s,loops,movePart,data:{bed:{lettuce:['Lettuce']},filter:{clay:['Clay']}},
+   habitats:{steward:'mountain'},advanceHours:6,sim:s,loops,movePart,watery:o=>o&&['tank','pipe','filter','bed'].includes(o.t),data:{bed:{lettuce:['Lettuce']},filter:{clay:['Clay']}},
    $:()=>button,window:{},S:{querySelector:()=>null},document:{activeElement:{},body:{classList:{contains:()=>false}}},
    setPreview(){},refresh(){},save(){saves.push(structuredClone({board:c.board,farm:c.farm}));},notice(msg){messages.push(msg)}
  });
@@ -100,7 +100,7 @@ test('a move reports lost and restored filtered connections including a relocate
  board[17].g=.7;
  const messages=[];
  const c=vm.createContext({board,farm:s.fresh(),tool:'move',variant:'',selected:17,focus:17,undo:[],mode:'steward',watch:false,
-   habitats:{steward:'mountain'},sim:s,loops,movePart,data:{bed:{lettuce:['Lettuce']}},
+   habitats:{steward:'mountain'},advanceHours:6,sim:s,loops,movePart,watery:o=>o&&['tank','pipe','filter','bed'].includes(o.t),data:{bed:{lettuce:['Lettuce']}},
    $:()=>({}),window:{},S:{querySelector:()=>null},document:{activeElement:{},body:{classList:{contains:()=>false}}},
    setPreview(){},refresh(){},save(){},notice(msg){messages.push(msg)}
  });
@@ -119,7 +119,7 @@ test('moving a night lantern reports the actual change to nearby crop growth wit
  const farm={...s.fresh(),hour:18,charge:280};
  const messages=[];
  const c=vm.createContext({board,farm,tool:'move',variant:'',selected:16,focus:16,undo:[],mode:'steward',watch:false,
-   habitats:{steward:'mountain'},advanceHours:6,sim:s,loops,movePart,data:{lamp:{amber:['Amber lantern']}},
+   habitats:{steward:'mountain'},advanceHours:6,sim:s,loops,movePart,watery:o=>o&&['tank','pipe','filter','bed'].includes(o.t),data:{lamp:{amber:['Amber lantern']}},
    $:()=>({}),window:{},S:{querySelector:()=>null},document:{activeElement:{},body:{classList:{contains:()=>false}}},
    setPreview(){},refresh(){},save(){},notice(msg){messages.push(msg)}
  });
@@ -131,4 +131,24 @@ test('moving a night lantern reports the actual change to nearby crop growth wit
  assert.equal(c.board[17].g,0);assert.equal(c.farm.hour,18);assert.equal(c.farm.charge,280);
  vm.runInContext("tool='move';pick(16,false)",c);
  assert.match(messages.at(-1),/Next 6 hours: 1 bed grows more/);
+});
+
+test('swapping fish tanks reports growth changes when both loops remain connected',()=>{
+ const board=Array(40).fill(null);
+ for(const [i,t,v] of [[9,'tank','goldfish'],[10,'pipe','copper'],[17,'bed','tomato'],[18,'filter','moving'],[13,'tank','tilapia'],[14,'pipe','copper'],[21,'bed','tomato'],[22,'filter','moving'],[0,'solar','silicon'],[1,'solar','silicon']])board[i]=item(t,v);
+ const farm={...s.fresh(),hour:8};
+ const messages=[];
+ const c=vm.createContext({board,farm,tool:'move',variant:'',selected:9,focus:9,undo:[],mode:'steward',watch:false,
+   habitats:{steward:'mountain'},advanceHours:6,sim:s,loops,movePart,watery:o=>o&&['tank','pipe','filter','bed'].includes(o.t),data:{tank:{goldfish:['Goldfish'],tilapia:['Tilapia']}},
+   $:()=>({}),window:{},S:{querySelector:()=>null},document:{activeElement:{},body:{classList:{contains:()=>false}}},
+   setPreview(){},refresh(){},save(){},notice(msg){messages.push(msg)}
+ });
+ vm.runInContext(commit+pick+'\npick(13,false)',c);
+ assert.deepEqual(loops(c.board).wet,loops(board).wet);
+ const before=s.advance(board,loops(board),farm,'mountain',6);
+ const after=s.advance(c.board,loops(c.board),farm,'mountain',6);
+ assert.ok(after.layout[17].g>before.layout[17].g);
+ assert.ok(after.layout[21].g<before.layout[21].g);
+ assert.match(messages.at(-1),/Next 6 hours: 1 bed grows less · 1 bed grows more/);
+ assert.equal(c.farm.hour,8);assert.equal(c.board[17].g,0);assert.equal(c.board[21].g,0);
 });

@@ -1053,11 +1053,10 @@ function pick(i,keyboard){if(watch||$('replacement-dialog')?.open)return;if(wind
    if(lost)connectionNotice+=' '+lost+' bed'+(lost===1?' lost its':'s lost their')+' filtered return path. Undo the move or reconnect the loop to resume growth.';
    if(restored)connectionNotice+=' '+restored+' bed'+(restored===1?' regained its':'s regained their')+' filtered return path.';
   }
-  // Moving a lantern changes its reach even when connectivity and total
-  // electricity demand remain unchanged. Compare actual projected growth,
-  // tracking crop identity through swaps instead of comparing tile addresses.
-  if(mode==='steward'&&(board[selected].t==='lamp'||swapped?.t==='lamp'||
-   ((board[selected].t==='bed'||swapped?.t==='bed')&&board.some(part=>sim.lampEnabled(part))))){
+  // Relocation can change the supply, filtration, temperature or light of
+  // a crop even when every loop remains connected. Compare actual projected
+  // growth, tracking crop identity through swaps rather than tile addresses.
+  if(mode==='steward'&&(watery(board[selected])||watery(swapped)||board[selected].t==='lamp'||swapped?.t==='lamp')&&board.some(part=>part?.t==='bed'&&part.g<1)){
    const habitat=habitats.steward;
    const original=sim.advance(board,loops(board),farm,habitat,advanceHours);
    const projected=sim.advance(next,loops(next),farm,habitat,advanceHours);
