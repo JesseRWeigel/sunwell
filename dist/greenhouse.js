@@ -130,13 +130,14 @@ const diskSettings=()=>{
 };
 const savedHabitat=(settings,k)=>Object.hasOwn(sim.habitats,settings?.habitats?.[workbenchFor(k)])?settings.habitats[workbenchFor(k)]:'mountain';
 const diskSnapshot=k=>{try{return localStorage.getItem(k);}catch{return undefined;}};
-const layoutConflict=k=>{
- if(!isLayoutKey(k)||!layoutBaselines.has(k))return false;
- const snapshot=diskSnapshot(k);
- if(snapshot!==undefined&&snapshot!==layoutBaselines.get(k))return true;
- const settings=diskSettings();
- return settings!==undefined&&habitatBaselines.has(k)&&savedHabitat(settings,k)!==habitatBaselines.get(k);
+const layoutSaveStatus=k=>{
+ if(!isLayoutKey(k))return null;
+ const snapshot=diskSnapshot(k),settings=diskSettings();
+ if(!layoutBaselines.has(k)||!habitatBaselines.has(k)||snapshot===undefined||settings===undefined)return 'unverified';
+ if(snapshot!==layoutBaselines.get(k)||savedHabitat(settings,k)!==habitatBaselines.get(k))return 'conflict';
+ return null;
 };
+const layoutConflict=k=>!!layoutSaveStatus(k);
 const saveWarning=document.createElement('p'), saveStatus=document.createElement('span'), retrySave=document.createElement('button');
 saveWarning.hidden=true;saveStatus.setAttribute('role','status');
 retrySave.type='button';retrySave.setAttribute('data-save-retry','');retrySave.textContent='Retry saving';
@@ -146,8 +147,9 @@ function showSaveStatus(){
  const dirty=pendingSaves.size>0||pendingHabitats.size>0||Object.keys(pendingSettings).length>0;
  if(!dirty&&document.activeElement===retrySave)(S.querySelector('[tabindex="0"]')||$('watch')).focus();
  saveWarning.hidden=!dirty;
- const conflict=[...pendingSaves.keys(),...pendingHabitats.keys()].some(layoutConflict);
- const message=conflict?'Another tab saved a newer greenhouse. Retry will not overwrite it; your unsaved changes are only in this tab. Reload to see the newer greenhouse (your unsaved changes will be lost). ':dirty?'Some changes are saved only in this tab for now. Closing or reloading can lose them. ':'';
+ const statuses=[...pendingSaves.keys(),...pendingHabitats.keys()].map(layoutSaveStatus);
+ const conflict=statuses.includes('conflict'),unverified=statuses.includes('unverified');
+ const message=conflict?'Another tab saved a newer greenhouse. Retry will not overwrite it; your unsaved changes are only in this tab. Reload to see the newer greenhouse (your unsaved changes will be lost). ':unverified?'Unable to verify the saved greenhouse. Changes are only in this tab; retry will save only if the original saved layout can be verified. Reload to recover the saved greenhouse (unsaved changes will be lost). ':dirty?'Some changes are saved only in this tab for now. Closing or reloading can lose them. ':'';
  if(saveStatus.textContent!==message)saveStatus.textContent=message;
 }
 const read=k=>{if(k===settingsKey)return {...diskSettings(),...pendingSettings};if(pendingSaves.has(k))return pendingSaves.get(k);try{return JSON.parse(localStorage.getItem(k));}catch{return null;}};
@@ -186,7 +188,7 @@ const undoHistory=new Map();
 const modeSnapshot=()=>JSON.stringify(read(mode==='creative'?storeKey:settingsKey+'-farm'));
 function loadMode(){
  const k=mode==='creative'?storeKey:farmStoreKey;
- if((!pendingSaves.has(k)&&!pendingHabitats.has(k))||!layoutBaselines.has(k)){
+ if(!pendingSaves.has(k)&&!pendingHabitats.has(k)){
   const snapshot=diskSnapshot(k);
   if(snapshot!==undefined)layoutBaselines.set(k,snapshot);
   else layoutBaselines.delete(k);
@@ -194,9 +196,13 @@ function loadMode(){
   if(settings!==undefined)habitatBaselines.set(k,savedHabitat(settings,k));
   else habitatBaselines.delete(k);
  }
- if(mode==='creative'){const a=read(storeKey);board=valid(a)?a:starter();}
+ // Parse the exact snapshot we established as the baseline, not a second
+ // storage read that could fail or see a concurrent write.
+ let loaded=pendingSaves.get(k);
+ if(!pendingSaves.has(k)){try{loaded=JSON.parse(layoutBaselines.get(k));}catch{loaded=null;}}
+ if(mode==='creative'){board=valid(loaded)?loaded:starter();}
  else {
-  const previous=read(settingsKey+'-farm');
+  const previous=loaded;
   board=valid(previous?.board)?previous.board:Array(W*H).fill(null);
   const f=previous?.farm;
   farm=Number.isInteger(f?.hour)&&f.hour>=0&&f.hour<24&&Number.isFinite(f.charge)&&Number.isInteger(f.day)&&f.day>0?{
