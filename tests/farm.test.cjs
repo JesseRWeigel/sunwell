@@ -380,11 +380,11 @@ test('advance feedback distinguishes mature beds from immature beds outside a wo
  const fs=require('node:fs'),vm=require('node:vm');
  const src=fs.readFileSync(require.resolve('../dist/greenhouse.js'),'utf8');
  const handler=src.slice(src.indexOf("$('grow').onclick"),src.indexOf('const viewToggle='));
- const board=make(),grow={};
+ const board=make(),grow={},jump={},clock={};
  let result;
  const run=()=>{
   vm.runInNewContext(handler+'\n$("grow").onclick();',{
-   $:()=>grow, mode:'steward',board,farm:s.fresh(),habitats:{steward:'mountain'},advanceHours:6,sim:s,loops:g.loops,
+   $:id=>id==='grow'?grow:id==='next-harvest'?jump:clock, mode:'steward',board,farm:s.fresh(),habitats:{steward:'mountain'},advanceHours:6,sim:s,loops:g.loops,
    commit:(layout,message,next)=>{result={layout,message,next};}
   });
   return result;

@@ -194,6 +194,21 @@ function cropHarvestOutlook(board,water,state,habitat,position){
  }
  return {hours:null,horizon,grew:layout[position].g>bed.g};
 }
+// Find the first moment a crop is ready, without overshooting an existing
+// harvest or guessing from constant sunlight. Return the exact simulated
+// snapshot so the workbench preview and single Undo-able jump agree.
+function nextHarvestOutlook(board,water,state,habitat){
+ if(!water.wet.size||board.some(o=>o?.t==='bed'&&o.g>=1)||
+  !board.some((o,i)=>o?.t==='bed'&&water.wet.has(i)))return null;
+ let layout=board,next=state,stalled=0;
+ for(let hours=1;hours<=168;hours++){
+  const tick=advance(layout,water,next,habitat,1);
+  ({layout,next}=tick);stalled+=tick.stalled;
+  const ready=layout.filter(o=>o?.t==='bed'&&o.g>=1).length;
+  if(ready)return {layout,next,stalled,hours,ready};
+ }
+ return null;
+}
 // Preview the same hourly budget used by advance without advancing the farm.
 function overnightOutlook(board,water,state,habitat){
  if(!water.wet.size)return null;
@@ -257,7 +272,7 @@ function stats(t,v,habitat='mountain',mode='steward'){
  if(t==='lamp')return [a.watts+' W at night','Supports beds within 2 tile steps at night','Pump gets power first'];
  return ['0 W draw','Same flow as the other finishes'];
 }
-const api={rules,habitats,creativeGrowth,creativePower,milestones,fresh,readSeedBank,tankWaste,stockDensity,seedAvailability,plantCrop,seedBankSummary,readCropJournal,recordCrop,tendMatureBeds,cropJournalSummary,atNight,cropLight,lampEnabled,budget,advance,cropHarvestOutlook,overnightOutlook,stats,loopConditions,nightPumpWarning,powerSummary};
+const api={rules,habitats,creativeGrowth,creativePower,milestones,fresh,readSeedBank,tankWaste,stockDensity,seedAvailability,plantCrop,seedBankSummary,readCropJournal,recordCrop,tendMatureBeds,cropJournalSummary,atNight,cropLight,lampEnabled,budget,advance,cropHarvestOutlook,nextHarvestOutlook,overnightOutlook,stats,loopConditions,nightPumpWarning,powerSummary};
 if(typeof module!=='undefined')module.exports=api;
 else root.sunwellSystems=api;
 })(globalThis);

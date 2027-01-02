@@ -758,6 +758,15 @@ function fieldStatus(){
  $('farm-goal').textContent=(goals.filter(k=>farm.achieved[k]).length)+' / 3 milestones · '+(next?sim.milestones[next]:'All parts unlocked')+nightProgress+harvestAction;
  $('farm-ready').textContent=matureCount+' mature bed'+(matureCount===1?'':'s')+' ready';
  for(const id of ['harvest-all','seeds-all'])$(id).disabled=!matureCount||watch||document.body.classList.contains('guided');
+ const jump=$('next-harvest'),jumpPreview=$('next-harvest-preview');
+ const canJump=!matureCount&&!watch&&!document.body.classList.contains('guided');
+ const nextHarvest=canJump?sim.nextHarvestOutlook(board,water,farm,habitats.steward):null;
+ jump.disabled=jump.hidden=!nextHarvest;
+ jumpPreview.hidden=!nextHarvest;
+ jump.textContent=nextHarvest?'Advance to harvest ('+nextHarvest.hours+(nextHarvest.hours===1?' hour)':' hours)'):'Advance to harvest';
+ jumpPreview.textContent=nextHarvest?'Day '+nextHarvest.next.day+' · '+String(nextHarvest.next.hour).padStart(2,'0')+':00 · '+nextHarvest.ready+' bed'+(nextHarvest.ready===1?' becomes':'s become')+' mature'+
+  (nextHarvest.stalled?' · circulation off for '+nextHarvest.stalled+' of '+nextHarvest.hours+(nextHarvest.hours===1?' hour':' hours'):'')+
+  ' · '+nextHarvest.next.charge+' Wh left in storage.':'';
  $('farm-journal').textContent=sim.cropJournalSummary(farm.journal);
  $('farm-seeds').textContent=sim.seedBankSummary(farm);
 }
@@ -1262,6 +1271,16 @@ $('grow').onclick=()=>{
   commit(next.layout,message+harvest+outage+warning,next.next);return;
  }
  const {layout,outcome,growing}=previewCreativeGrowth(board,habitats.creative);if(!growing){notice(outcome);return;}commit(layout,outcome);};
+$('next-harvest').onclick=()=>{
+ if(mode!=='steward'||watch||document.body.classList.contains('guided'))return;
+ const water=loops(board),result=sim.nextHarvestOutlook(board,water,farm,habitats.steward);
+ if(!result)return;
+ const restoreFocus=document.activeElement===$('next-harvest');
+ const span=result.hours+(result.hours===1?' hour':' hours');
+ commit(result.layout,'Advanced '+span+' to harvest. '+result.ready+' bed'+(result.ready===1?'':'s')+' became mature.'+
+  (result.stalled?' Circulation off for '+result.stalled+' of '+span+'.':''),result.next);
+ if(restoreFocus)$('harvest-all').focus({preventScroll:true});
+};
 $('clock-step').onchange=()=>{
  const hours=Number($('clock-step').value);
  if(mode!=='steward'||watch||!clockSteps.includes(hours)||hours===advanceHours){$('clock-step').value=String(advanceHours);return;}
