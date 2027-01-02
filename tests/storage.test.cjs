@@ -228,3 +228,42 @@ test('a layout and its chosen habitat remain together when another tab saves or 
  assert.deepEqual(readSettings(),{mode:'creative',habitats:{creative:'mountain',steward:'coast'},paused:true,advanceHours:1});
  assert.equal(fifth.status(),'');
 });
+
+test('a failed layout read never lets a blank fallback overwrite an existing greenhouse',()=>{
+ const src=fs.readFileSync(require.resolve('../dist/greenhouse.js'),'utf8');
+ const section=src.slice(src.indexOf("const $=id=>"),src.indexOf("const notice=msg"));
+ const switcher=src.slice(src.indexOf("function setMode(next)"),src.indexOf("$('creative').onclick"));
+ const node=()=>({before(){},append(){},setAttribute(){},querySelector(){return null;}});
+ const elems=new Map(),doc={createElement:node,getElementById(id){if(!elems.has(id))elems.set(id,node());return elems.get(id);},body:{classList:{contains:()=>false}}};
+ const key='sunwell-sandbox-1',saved=JSON.stringify([{t:'tank',v:'goldfish',g:0}]);
+ const disk=new Map([[key,saved]]);let readBlocked=true;
+ const storage={getItem(k){if(k===key&&readBlocked)throw Error('read blocked');return disk.get(k)??null;},setItem:(k,v)=>disk.set(k,v)};
+ const make=()=>new Function('document','localStorage','window',`
+  const W=1,H=1,starter=()=>[null],data={tank:{goldfish:1},bed:{lettuce:1}};
+  const sim={habitats:{mountain:{}},fresh:()=>({day:1,hour:0,charge:0}),milestones:{},readCropJournal:v=>v||{},readSeedBank:v=>v||{}};
+  const setPreview=()=>{},toolUI=()=>{},refresh=()=>{},renderMotion=()=>{};
+  ${section}
+  ${switcher}
+  return {edit(){board=[{t:'bed',v:'lettuce',g:0}];save();},setMode,retry:()=>retrySave.onclick(),status:()=>saveStatus.textContent};
+ `)(doc,storage,{});
+ const api=make();
+ api.edit();
+ assert.equal(disk.get(key),saved);
+ assert.match(api.status(),/unable to verify/i);
+ readBlocked=false;api.retry();
+ assert.equal(disk.get(key),saved);
+ api.setMode('steward');api.setMode('creative');api.retry();
+ assert.equal(disk.get(key),saved);
+ assert.match(api.status(),/unable to verify/i);
+ // A transient read failure AFTER a successful load can retry, but only
+ // while the original snapshot remains unchanged.
+ const recovered=make();readBlocked=true;recovered.edit();
+ assert.equal(disk.get(key),saved);
+ readBlocked=false;recovered.retry();
+ assert.equal(JSON.parse(disk.get(key))[0].t,'bed');
+ assert.equal(recovered.status(),'');
+ const stale=make();readBlocked=true;stale.edit();
+ disk.set(key,saved);readBlocked=false;stale.retry();
+ assert.equal(disk.get(key),saved);
+ assert.match(stale.status(),/another tab/i);
+});
