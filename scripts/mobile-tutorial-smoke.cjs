@@ -808,6 +808,30 @@ async function main() {
     await call('Page.removeScriptToEvaluateOnNewDocument',{identifier:habitatProbe.identifier});
     console.log('Sunwell actual Chrome uses the recovered saved habitat after a transient settings read error.');
 
+    // Moving the same lantern out of reach changes crop growth despite
+    // identical power consumption and unchanged current crop progress.
+    const lanternFixture=await evaluate(`(()=>{
+      const board=Array(40).fill(null);
+      for(const [i,t,v] of [[9,'tank','goldfish'],[10,'pipe','copper'],[17,'bed','lettuce'],[18,'filter','clay'],[13,'solar','silicon'],[14,'battery','starter'],[16,'lamp','amber']])board[i]={t,v,g:0};
+      localStorage.setItem('sunwell-workshop-1',JSON.stringify({mode:'steward',advanceHours:6}));
+      const payload=JSON.stringify({board,farm:{hour:18,day:1,charge:280,nightHours:0,achieved:{loop:true},journal:{},seedBank:{}}});
+      localStorage.setItem('sunwell-workshop-1-farm',payload);return payload;
+    })()`);
+    await call('Page.reload');
+    await until(async()=>evaluate(`document.querySelector('#farm-clock')?.textContent.includes('18:00') && document.querySelector('#scene [data-tile="16"]')?.getAttribute('aria-label')?.includes('lantern')`),'lantern relocation fixture');
+    await click('#scene [data-tile="16"]');
+    await click('#move-part');
+    await click('#scene [data-tile="39"]');
+    assert.match(await evaluate(`document.getElementById('farm-notice').textContent`),/Next 6 hours: 1 bed grows less/);
+    assert.equal(await evaluate(`JSON.parse(localStorage.getItem('sunwell-workshop-1-farm')).board[17].g`),0);
+    await click('#move-part');
+    await click('#scene [data-tile="16"]');
+    assert.match(await evaluate(`document.getElementById('farm-notice').textContent`),/Next 6 hours: 1 bed grows more/);
+    await click('#undo');await click('#undo');
+    assert.deepEqual(await evaluate(`JSON.parse(localStorage.getItem('sunwell-workshop-1-farm')).board`),JSON.parse(lanternFixture).board);
+    console.log('Sunwell actual Chrome lantern moves report reduced and restored crop growth without advancing time.');
+
+
 
 
 
