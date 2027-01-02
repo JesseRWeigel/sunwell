@@ -791,6 +791,23 @@ async function main() {
     await until(async()=>evaluate(`!window.sunwellStartupReadFailed && document.readyState==='complete' && document.querySelector('#scene [data-tile="13"]')?.getAttribute('aria-label')===${JSON.stringify(beforeStartupLabel)}`),'saved layout restored after reload');
     assert.deepEqual(await savedCreative(),beforeStartupError);
     console.log('Sunwell actual Chrome preserves the stored greenhouse after a transient startup read error.');
+    // The habitat read used for the optimistic baseline must also govern
+    // the loaded workbench's scenery and growth if the first settings probe fails.
+    await evaluate(`localStorage.setItem('sunwell-workshop-1',JSON.stringify({mode:'creative',habitats:{creative:'coast',steward:'mountain'}}))`);
+    const habitatProbe=await call('Page.addScriptToEvaluateOnNewDocument',{source:`(()=>{
+      const get=Storage.prototype.getItem;let failed=false;
+      Storage.prototype.getItem=function(k){
+        if(k==='sunwell-workshop-1'&&!failed){failed=true;window.sunwellHabitatReadFailed=true;throw new DOMException('temporary read error','SecurityError');}
+        return get.call(this,k);
+      };
+    })()`});
+    await call('Page.reload');
+    await until(async()=>evaluate(`window.sunwellHabitatReadFailed===true && document.readyState==='complete' && document.querySelector('#scene [data-tile="0"]')!==null`),'greenhouse startup after settings read failure');
+    assert.equal(await evaluate(`document.querySelector('.game-title .over').textContent`),'TIDEGLASS COAST');
+    assert.deepEqual(await savedCreative(),beforeStartupError);
+    await call('Page.removeScriptToEvaluateOnNewDocument',{identifier:habitatProbe.identifier});
+    console.log('Sunwell actual Chrome uses the recovered saved habitat after a transient settings read error.');
+
 
 
 
